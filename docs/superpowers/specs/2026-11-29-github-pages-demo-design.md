@@ -1,7 +1,7 @@
 # 工单 Agent 静态演示站设计
 
 日期：2026-11-29
-状态：待批准
+状态：已实施
 
 ## 目标
 
@@ -22,8 +22,7 @@
 - 新增 `frontend/src/lib/mockData.ts`：用户、工单、知识库、复盘统计等静态数据，取自 `backend/data/seed_*.json`。
 - 新增 `frontend/src/lib/mockApi.ts`：内存态 mock 引擎，实现 `getUsers`、`sendChat`、`seedPausedRun`、`getTask`。
 - `frontend/src/lib/api.ts` 根据 `import.meta.env.VITE_MOCK === "1"` 分流到 mock 引擎；真实模式零改动。
-- `vite.config.ts` 支持 `VITE_BASE` 与 `VITE_OUT_DIR`，用于 Pages 子路径构建。
-- 构建脚本：`npm run build:pages` → `VITE_MOCK=1 VITE_BASE=/workorder-agent/ vite build`，产物写入 `frontend/dist-pages`，再复制 `index.html` 与 `assets/` 到 `docs/`（先清理旧 `docs/assets`，不触碰已有 HTML）。
+- 构建脚本：`npm run build:pages` → `VITE_MOCK=1 vite build --base=./ --outDir dist-pages`，产物写入 `frontend/dist-pages`，再由 `frontend/scripts/publish-pages.mjs` 复制 `index.html` 与 `assets/` 到 `docs/`（先清理旧 `docs/assets`，不触碰已有 HTML）。相对 base 让站点同时适配仓库子路径与本地文件服务。
 - `docs/.nojekyll` 避免 Jekyll 处理。
 
 ## Mock 引擎覆盖的流程
