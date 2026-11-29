@@ -112,7 +112,7 @@ function extractTicketId(message: string) {
 
 function extractReason(message: string) {
   const match = message.match(
-    /(?:转交)?原因(?:是|为)?[：:]\s*([^。；\n]+)/
+    /(?:转交)?原因(?:是|为)?[：:]?\s*([^。；\n]+)/
   );
   return match?.[1]?.trim() || "";
 }
