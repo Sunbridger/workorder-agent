@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>会话上下文压缩方案审查</title>
+<style>
+  :root {
+    --paper: #f6f3ec;
+    --card: #fffdf8;
+    --ink: #1f2933;
+    --muted: #5c6773;
+    --line: #d9d2c5;
+    --teal: #0f766e;
+    --teal-soft: #dcefeb;
+    --amber: #b45309;
+    --amber-soft: #f8e7cd;
+    --rose: #b42318;
+    --rose-soft: #f9dedb;
+    --slate-soft: #e9edf0;
+    --shadow: 0 10px 30px rgba(31, 41, 51, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #efe8da 0%, transparent 60%),
+      var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+  }
+  .page { max-width: 1080px; margin: 0 auto; padding: 56px 24px 80px; }
+  header { margin-bottom: 34px; }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--teal); font-weight: 700;
+  }
+  .kicker::before { content: ""; width: 22px; height: 2px; background: var(--teal); }
+  h1 {
+    font-family: "Iowan Old Style", "Songti SC", Georgia, serif;
+    font-size: clamp(30px, 5vw, 46px);
+    line-height: 1.15; margin: 12px 0 10px; letter-spacing: -.02em;
+  }
+  .lede { color: var(--muted); max-width: 760px; font-size: 16px; margin: 0; }
+  .verdict {
+    margin: 28px 0 0; padding: 18px 22px; border-left: 4px solid var(--teal);
+    background: var(--teal-soft); border-radius: 0 12px 12px 0;
+    font-size: 15px;
+  }
+  .verdict strong { color: var(--teal); }
+  h2 {
+    font-family: "Iowan Old Style", "Songti SC", Georgia, serif;
+    font-size: 26px; margin: 52px 0 14px; letter-spacing: -.01em;
+  }
+  h3 { font-size: 17px; margin: 0 0 8px; }
+  p { margin: 8px 0; }
+  small { color: var(--muted); }
+  .grid { display: grid; gap: 16px; }
+  .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 820px) {
+    .grid.two, .grid.three { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow);
+  }
+  .card p:last-child { margin-bottom: 0; }
+  .chip {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    letter-spacing: .08em; padding: 3px 8px; border-radius: 999px;
+    text-transform: uppercase;
+  }
+  .p0 { background: var(--rose-soft); color: var(--rose); }
+  .p1 { background: var(--amber-soft); color: var(--amber); }
+  .p2 { background: var(--slate-soft); color: #3e4c59; }
+  .ok { background: var(--teal-soft); color: var(--teal); }
+
+  /* Timeline */
+  .timeline-wrap { margin: 22px 0 8px; padding: 22px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  .timeline { display: flex; align-items: stretch; gap: 0; min-height: 112px; }
+  .seg {
+    position: relative; padding: 14px 14px 12px; border-radius: 10px;
+    display: flex; flex-direction: column; justify-content: center;
+    font-size: 13px; min-width: 0;
+  }
+  .seg b { display: block; font-size: 14px; margin-bottom: 3px; }
+  .seg-summary { flex: 0 0 22%; background: var(--teal-soft); color: #0b4f4a; }
+  .seg-window { flex: 1 1 auto; background: #f3efe5; border: 1px dashed #b9ae9c; display: flex; gap: 8px; flex-direction: row; align-items: center; }
+  .msg {
+    flex: 1 1 0; min-width: 52px; padding: 10px 8px; border-radius: 8px;
+    background: var(--card); border: 1px solid var(--line);
+    text-align: center; font-size: 12px; color: var(--muted);
+  }
+  .msg.kept { border-color: #8cc7bf; background: #f2fbf9; color: #0b4f4a; }
+  .msg.dropped { opacity: .42; text-decoration: line-through; }
+  .watermark {
+    flex: 0 0 54px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; color: var(--rose); font-size: 11px; font-weight: 700;
+  }
+  .watermark::before {
+    content: ""; width: 2px; height: 74px;
+    background: repeating-linear-gradient(to bottom, var(--rose) 0 5px, transparent 5px 10px);
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .legend span::before {
+    content: ""; display: inline-block; width: 10px; height: 10px;
+    border-radius: 3px; margin-right: 6px; vertical-align: -1px;
+    background: var(--swatch, #ccc);
+  }
+
+  /* Budget bar */
+  .budget { margin-top: 20px; }
+  .budget-bar { display: flex; height: 34px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+  .budget-bar div { display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; white-space: nowrap; }
+  .b-summary { background: #0f766e; }
+  .b-current { background: #b45309; }
+  .b-msg { background: #6b7a88; }
+  .b-free { background: #e5e0d5; color: var(--muted) !important; }
+  .budget-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* Steps */
+  .step { display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: start; }
+  .num {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    background: var(--ink); color: var(--paper);
+  }
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  .num-cell { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* Issues */
+  .issue { border-top: 3px solid var(--line); }
+  .issue.p0c { border-top-color: var(--rose); }
+  .issue.p1c { border-top-color: var(--amber); }
+  .issue.p2c { border-top-color: #94a3b8; }
+  .issue-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .impact { font-size: 13px; color: var(--muted); }
+  .impact b { color: var(--ink); }
+
+  /* Fix */
+  .fix { border-left: 3px solid var(--teal); }
+  .fix h3 { display: flex; align-items: center; gap: 10px; }
+  .tradeoff { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+  .callout {
+    background: #fff8e8; border: 1px solid #ecd9ae; border-radius: 12px;
+    padding: 16px 20px; margin: 18px 0;
+  }
+  .callout b { color: var(--amber); }
+  .footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  ul { margin: 8px 0 0 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="kicker">Context Review · 2026-11-24</div>
+    <h1>会话上下文压缩：它实际做了什么，以及哪里不该这么做</h1>
+    <p class="lede">
+      针对 <span class="mono">build_model_context</span> 与
+      <span class="mono">persist_and_compact</span> 的机制拆解。只讨论问题与方案，不修改代码。
+    </p>
+    <div class="verdict">
+      <strong>一句话结论：</strong>规划前那一步不是“压缩”，是<strong>按预算截断</strong>；
+      真正调用大模型做摘要的是每轮响应结束后的
+      <span class="mono">persist_and_compact</span>。
+      所以不是“每轮都压缩”，而是“每轮都检查，触发时才摘要”。
+      但摘要同步挂在响应路径上，确实是重的；读写分层方向对，挂载位置不合理。
+    </div>
+  </header>
+
+  <h2>一、一张图看懂它怎么“压缩”</h2>
+
+  <div class="timeline-wrap">
+    <div class="timeline">
+      <div class="seg seg-summary">
+        <b>running_summary</b>
+        <small>旧对话的摘要，最多 800 字</small>
+      </div>
+      <div class="watermark">watermark</div>
+      <div class="seg seg-window">
+        <div class="msg dropped">旧<br>原始</div>
+        <div class="msg dropped">旧<br>原始</div>
+        <div class="msg kept">消息 N-3</div>
+        <div class="msg kept">消息 N-2</div>
+        <div class="msg kept">消息 N-1</div>
+        <div class="msg kept">最新</div>
+      </div>
+    </div>
+    <div class="legend">
+      <span style="--swatch:#0f766e">已摘要区（summary_until_message_id 之前）</span>
+      <span style="--swatch:#8cc7bf">保留的原始消息窗口</span>
+      <span style="--swatch:#b9ae9c">超出预算后丢弃的旧消息</span>
+      <span style="--swatch:#b42318">水位线：之后才是未摘要消息</span>
+    </div>
+  </div>
+
+  <div class="grid three" style="margin-top:16px">
+    <div class="card">
+      <div class="step"><div class="num">1</div><div>
+        <h3>读水位线</h3>
+        <p>从 <span class="mono">agent_sessions.context_json</span> 取
+        <span class="mono">running_summary</span>、
+        <span class="mono">summary_until_message_id</span>、
+        <span class="mono">active_task</span>。</p>
+      </div></div>
+    </div>
+    <div class="card">
+      <div class="step"><div class="num">2</div><div>
+        <h3>只取水位线之后</h3>
+        <p>查询 <span class="mono">conversation_messages</span> 中
+        <span class="mono">id &gt; watermark</span> 的消息。
+        水位线之前的消息不再进入规划上下文，只以摘要形式存在。</p>
+      </div></div>
+    </div>
+    <div class="card">
+      <div class="step"><div class="num">3</div><div>
+        <h3>从最新往前装</h3>
+        <p>预算 = <span class="mono">model_context_max_chars</span>（默认 6000）。
+        从最新消息往前累加，装不下就停；更旧的原始消息<strong>直接丢弃</strong>，不摘要。</p>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="budget">
+    <div class="budget-bar">
+      <div class="b-summary" style="flex: 13%">summary</div>
+      <div class="b-current" style="flex: 5%">当前问题</div>
+      <div class="b-msg" style="flex: 9%">N</div>
+      <div class="b-msg" style="flex: 8%">N-1</div>
+      <div class="b-msg" style="flex: 7%">N-2</div>
+      <div class="b-msg" style="flex: 6%">N-3</div>
+      <div class="b-free" style="flex: 52%">未使用预算</div>
+    </div>
+    <div class="budget-labels">
+      <span>已有内容：summary + 当前问题 + 最近消息（含每条 32 字符开销）</span>
+      <span>上限：6000 字符</span>
+    </div>
+  </div>
+
+  <div class="callout">
+    <b>注意：</b>它不是“把长对话变短”，而是“只带最近一段”。
+    <span class="mono">running_summary</span> 负责保留更早的信息；
+    窗口负责保留最近的原文。两者拼接后才交给 Planner。
+  </div>
+
+  <h2>二、每轮都压缩，会不会太重？</h2>
+
+  <table>
+    <thead>
+      <tr><th>动作</th><th>频率</th><th>是否调用大模型</th><th>实际成本</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="mono">build_model_context</span></td>
+        <td>每个请求一次</td>
+        <td><span class="chip ok">否</span></td>
+        <td>1 次 session 读 + 1 次消息查询 + O(n) 字符累加</td>
+      </tr>
+      <tr>
+        <td>追加本轮消息</td>
+        <td>每个响应一次</td>
+        <td><span class="chip ok">否</span></td>
+        <td>2 条 INSERT</td>
+      </tr>
+      <tr>
+        <td>压缩判定</td>
+        <td>每个响应一次</td>
+        <td><span class="chip ok">否</span></td>
+        <td>又 1 次 session 读 + 1 次消息查询 + 字符统计</td>
+      </tr>
+      <tr>
+        <td><span class="mono">summarize_context</span></td>
+        <td>条件触发：未摘要 &gt; 3500 字符且消息数 &gt; 2</td>
+        <td><span class="chip p0">是</span></td>
+        <td>1 次摘要模型调用，同步阻塞响应返回</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="grid two" style="margin-top:18px">
+    <div class="card">
+      <h3>所以“每轮都压缩”准确吗？</h3>
+      <p>不准确。<strong>每轮都做的是检查</strong>，不是摘要。
+      当前测试会话只有 2 条消息，没有
+      <span class="mono">running_summary</span>，说明远未触发。</p>
+    </div>
+    <div class="card">
+      <h3>那有没有不必要的重？</h3>
+      <p>有，但不是“计算重”，是<strong>重复读 + 同步等待</strong>：
+      同一个请求里 session 和 messages 被读了两遍；
+      触发摘要时用户要等模型写完摘要才能拿到回答。</p>
+    </div>
+  </div>
+
+  <h2>三、问题清单</h2>
+
+  <div class="grid two">
+    <article class="card issue p0c">
+      <div class="issue-head"><span class="chip p0">P0</span><h3>摘要同步阻塞响应</h3></div>
+      <p class="impact"><b>现象：</b><span class="mono">_persist_response</span> 在
+      <span class="mono">chat</span> 返回前调用
+      <span class="mono">persist_and_compact</span>，触发摘要时多一次模型调用。</p>
+      <p class="impact"><b>影响：</b>用户延迟随摘要模型波动；长会话越用越慢。</p>
+    </article>
+
+    <article class="card issue p0c">
+      <div class="issue-head"><span class="chip p0">P0</span><h3>持久化失败会拖垮已成功的业务响应</h3></div>
+      <p class="impact"><b>现象：</b><span class="mono">_persist_response</span> 没有兜底；
+      DB/摘要异常会向上抛。</p>
+      <p class="impact"><b>影响：</b>写操作已经落库，但用户看到请求失败，可能重复提交。</p>
+    </article>
+
+    <article class="card issue p1c">
+      <div class="issue-head"><span class="chip p1">P1</span><h3>压缩逻辑隐式挂在所有响应路径上</h3></div>
+      <p class="impact"><b>现象：</b><span class="mono">_persist_response</span> 有 12 个调用点；
+      新增路径必须记得调用，否则上下文不落库。</p>
+      <p class="impact"><b>影响：</b>这是跨切面关注点，靠约定维持，容易漏。</p>
+    </article>
+
+    <article class="card issue p1c">
+      <div class="issue-head"><span class="chip p1">P1</span><h3>同一请求重复读 session 和 messages</h3></div>
+      <p class="impact"><b>现象：</b><span class="mono">build_model_context</span> 读一次，
+      <span class="mono">persist_and_compact</span> 再读一次。</p>
+      <p class="impact"><b>影响：</b>每轮多 2 次 DB 往返；会话越大越明显。</p>
+    </article>
+
+    <article class="card issue p1c">
+      <div class="issue-head"><span class="chip p1">P1</span><h3>规则路径也构建完整模型上下文</h3></div>
+      <p class="impact"><b>现象：</b><span class="mono">build_model_context</span> 在任何路由判断之前执行。</p>
+      <p class="impact"><b>影响：</b>正则规则命中的请求根本不需要 summary/最近消息，却付了查询成本。</p>
+    </article>
+
+    <article class="card issue p1c">
+      <div class="issue-head"><span class="chip p1">P1</span><h3>窗口按单条消息切，可能拆散一轮对话</h3></div>
+      <p class="impact"><b>现象：</b>预算循环遍历消息，不是轮次；
+      可能保留 assistant 回答却丢掉对应的 user 问题。</p>
+      <p class="impact"><b>影响：</b>模型看到无头无尾的上下文，规划质量下降。</p>
+    </article>
+
+    <article class="card issue p1c">
+      <div class="issue-head"><span class="chip p1">P1</span><h3>缺幂等：同一轮可能被写两次</h3></div>
+      <p class="impact"><b>现象：</b><span class="mono">append_conversation_turn</span> 每次直接 INSERT。</p>
+      <p class="impact"><b>影响：</b>重试、确认动作、异常重放会产生重复消息，进一步被重复摘要。</p>
+    </article>
+
+    <article class="card issue p1c">
+      <div class="issue-head"><span class="chip p1">P1</span><h3>并发会话没有水位线保护</h3></div>
+      <p class="impact"><b>现象：</b>两个请求同时读到同一 watermark，各自摘要并写回。</p>
+      <p class="impact"><b>影响：</b>后写覆盖先写，重复调用模型，摘要可能跳过消息。</p>
+    </article>
+
+    <article class="card issue p2c">
+      <div class="issue-head"><span class="chip p2">P2</span><h3>字符预算不等于 token 预算</h3></div>
+      <p class="impact"><b>现象：</b>中文、英文、工具输出的字符/ token 比例不同。</p>
+      <p class="impact"><b>影响：</b>6000 字符在不同内容下可能远低于或超出模型真实预算。</p>
+    </article>
+
+    <article class="card issue p2c">
+      <div class="issue-head"><span class="chip p2">P2</span><h3>降级摘要仍然推进水位线</h3></div>
+      <p class="impact"><b>现象：</b>摘要模型失败时用
+      <span class="mono">_fallback_summary</span> 拼接截断，但 watermark 仍前进。</p>
+      <p class="impact"><b>影响：</b>细节被永久替换为低质量摘要，且没有标记。</p>
+    </article>
+
+    <article class="card issue p2c">
+      <div class="issue-head"><span class="chip p2">P2</span><h3>最新一条超大消息可以突破预算</h3></div>
+      <p class="impact"><b>现象：</b>循环用
+      <span class="mono">recent_messages and ...</span> 判断，
+      第一条消息永远会被放入窗口。</p>
+      <p class="impact"><b>影响：</b>单条超长消息可能让上下文超过 6000 字符。</p>
+    </article>
+
+    <article class="card issue p2c">
+      <div class="issue-head"><span class="chip p2">P2</span><h3>缺少压缩可观测性</h3></div>
+      <p class="impact"><b>现象：</b><span class="mono">compressed</span> 返回值被忽略；
+      只有 trace 里的 <span class="mono">context_meta</span>。</p>
+      <p class="impact"><b>影响：</b>无法回答“多久触发一次、慢在哪、降级了几次”。</p>
+    </article>
+  </div>
+
+  <h2>四、方案</h2>
+
+  <div class="grid two">
+    <article class="card fix">
+      <h3><span class="chip ok">方案 A</span> 摘要异步化</h3>
+      <p>请求路径只同步追加消息和保存 run；摘要任务投递到已有的 Celery Worker，
+      响应先返回。任务按 <span class="mono">(session_id, watermark)</span> 幂等。</p>
+      <p class="tradeoff"><b>收益：</b>消除摘要模型对响应延迟的影响。<b>代价：</b>摘要晚一个任务周期生效。</p>
+    </article>
+
+    <article class="card fix">
+      <h3><span class="chip ok">方案 B</span> 持久化 best-effort</h3>
+      <p>把 <span class="mono">_persist_response</span> 包成非致命操作：
+      记录错误和指标，不改变已经成功的业务响应。</p>
+      <p class="tradeoff"><b>收益：</b>避免“操作成功但用户看到失败”。<b>代价：</b>需要补偿/重试机制保证最终一致。</p>
+    </article>
+
+    <article class="card fix">
+      <h3><span class="chip ok">方案 C</span> 拆分读写职责</h3>
+      <p>读侧保留 <span class="mono">ContextAssembler</span>；写侧拆成
+      <span class="mono">TurnRecorder.append()</span> 与
+      <span class="mono">Compactor.maybe_compact()</span>。
+      响应路径只依赖一个记录入口。</p>
+      <p class="tradeoff"><b>收益：</b>领域逻辑不认识“压缩”这个细节。<b>代价：</b>多一层接口。</p>
+    </article>
+
+    <article class="card fix">
+      <h3><span class="chip ok">方案 D</span> 单次读取，复用快照</h3>
+      <p>每个请求读一次 session + messages，生成
+      <span class="mono">SessionSnapshot</span>，读侧和写侧共用，避免重复查询。</p>
+      <p class="tradeoff"><b>收益：</b>每轮少 2 次 DB 往返。<b>代价：</b>需要保证快照在请求内的一致性。</p>
+    </article>
+
+    <article class="card fix">
+      <h3><span class="chip ok">方案 E</span> 按轮次装窗口</h3>
+      <p>以 <span class="mono">run_id</span> 或 user/assistant 对为单位装预算，
+      不拆散一轮对话；单条超长消息先截断再入窗。</p>
+      <p class="tradeoff"><b>收益：</b>上下文语义完整。<b>代价：</b>预算利用率略低。</p>
+    </article>
+
+    <article class="card fix">
+      <h3><span class="chip ok">方案 F</span> 幂等与并发锁</h3>
+      <p>消息表加 <span class="mono">(session_id, run_id, role)</span> 唯一键；
+      摘要任务用 Redis 锁或
+      <span class="mono">agent_sessions.version</span> 乐观锁，只有一个执行者能推进水位线。</p>
+      <p class="tradeoff"><b>收益：</b>消除重复消息和覆盖写。<b>代价：</b>需要迁移与冲突处理。</p>
+    </article>
+
+    <article class="card fix">
+      <h3><span class="chip ok">方案 G</span> 失败不推进水位线</h3>
+      <p>只有真实摘要成功才更新
+      <span class="mono">summary_until_message_id</span>；
+      降级摘要标记 <span class="mono">summary_quality=degraded</span>，
+      保留重试机会。</p>
+      <p class="tradeoff"><b>收益：</b>不静默丢失细节。<b>代价：</b>失败时窗口增长更快。</p>
+    </article>
+
+    <article class="card fix">
+      <h3><span class="chip ok">方案 H</span> 指标与阈值</h3>
+      <p>记录触发次数、摘要耗时、压缩前后字符、降级次数、丢弃消息数。
+      阈值改成“预算 80% 触发、压到 40%”，避免每 3500 字符就摘要一次。</p>
+      <p class="tradeoff"><b>收益：</b>可观测、可调优。<b>代价：</b>需要埋点和看板。</p>
+    </article>
+
+    <article class="card fix">
+      <h3><span class="chip ok">方案 I</span> 结构化事实不参与摘要</h3>
+      <p>把工单号、用户 id、已确认动作等放进
+      <span class="mono">active_task</span> 或独立 slot 存储，
+      摘要只处理叙述性内容。</p>
+      <p class="tradeoff"><b>收益：</b>关键实体不会被摘要漂移。<b>代价：</b>需要定义 slot 生命周期。</p>
+    </article>
+  </div>
+
+  <h2>五、耦合在 run 核心逻辑中，合理吗？</h2>
+
+  <div class="grid two">
+    <div class="card">
+      <div class="issue-head"><span class="chip ok">合理的部分</span></div>
+      <ul>
+        <li>读写已经分层：<span class="mono">build_model_context</span> 只读，<span class="mono">persist_and_compact</span> 写。</li>
+        <li>持久化入口集中在一个函数，比散落在每个分支里好。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="issue-head"><span class="chip p0">不合理的部分</span></div>
+      <ul>
+        <li>写侧维护是<strong>同步</strong>挂在响应返回前的，属于用户延迟路径。</li>
+        <li>12 个调用点依赖同一个隐式约定，新增分支容易漏。</li>
+        <li>持久化/摘要失败会反向影响已经成功的业务结果。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:18px">
+    <b>判断：</b>“读写分离”的方向是对的，“把写侧同步塞进 run 返回路径”不合理。
+    作为 MVP 可以接受，但至少要加三样护栏：
+    <strong>异步化、best-effort、幂等锁</strong>。
+  </div>
+
+  <h2>六、如果只能做三件事</h2>
+  <div class="grid three">
+    <div class="card">
+      <div class="num">1</div>
+      <h3 style="margin-top:8px">摘要异步化</h3>
+      <p>先把用户延迟和摘要模型解耦，收益最大、风险最低。</p>
+    </div>
+    <div class="card">
+      <div class="num">2</div>
+      <h3 style="margin-top:8px">幂等 + 会话锁</h3>
+      <p>避免重复消息、重复摘要和并发覆盖水位线。</p>
+    </div>
+    <div class="card">
+      <div class="num">3</div>
+      <h3 style="margin-top:8px">按轮次 + token 预算</h3>
+      <p>让窗口语义完整，并让预算与实际模型限制对齐。</p>
+    </div>
+  </div>
+
+  <div class="footer">
+    <p>相关位置：<span class="mono">app/agent.py:60</span>（build_model_context）、
+    <span class="mono">app/agent.py:136</span>（persist_and_compact）、
+    <span class="mono">app/agent.py:493</span>（_persist_response）、
+    <span class="mono">app/llm_client.py:136</span>（summarize_context）、
+    <span class="mono">app/config.py:24-27</span>（预算与阈值）。</p>
+    <p>本文只做方案审查，不包含代码修改。</p>
+  </div>
+
+</div>
+</body>
+</html>

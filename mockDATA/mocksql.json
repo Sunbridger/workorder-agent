@@ -1,0 +1,71 @@
+{
+  "sessions": {
+    "sess-demo-001": {
+      "active_trace_id": "trace-demo-001"
+    }
+  },
+  "runs": {
+    "trace-demo-001": {
+      "trace_id": "trace-demo-001",
+      "session_id": "sess-demo-001",
+      "workflow": {
+        "workflow_id": "ticket_retrospective",
+        "steps": [
+          {
+            "step_id": "step1",
+            "tool": "query_tickets",
+            "params": {
+              "time_range": "最近一个月"
+            }
+          },
+          {
+            "step_id": "step2",
+            "tool": "analyze_tickets",
+            "params": {
+              "tickets": "$step1.result"
+            }
+          },
+          {
+            "step_id": "step3",
+            "tool": "generate_report",
+            "params": {
+              "analysis": "$step2.result"
+            }
+          }
+        ]
+      },
+      "next_step_index": 2,
+      "results": {
+        "step1": [
+          {
+            "id": "WO-1001",
+            "title": "支付验证码不显示",
+            "category": "支付",
+            "priority": "high"
+          },
+          {
+            "id": "WO-1002",
+            "title": "支付回调超时",
+            "category": "支付",
+            "priority": "urgent"
+          },
+          {
+            "id": "WO-1003",
+            "title": "报表权限不足",
+            "category": "权限",
+            "priority": "medium"
+          }
+        ],
+        "step2": {
+          "total": 3,
+          "category": {
+            "支付": 2,
+            "权限": 1
+          }
+        }
+      },
+      "status": "running",
+      "updated_at": "2026-11-16T21:40:42"
+    }
+  }
+}

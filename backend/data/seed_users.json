@@ -1,0 +1,38 @@
+[
+  {
+    "id": "u-dev-1",
+    "name": "周航",
+    "role": "developer",
+    "department": "研发一组",
+    "active": 1
+  },
+  {
+    "id": "u-dev-2",
+    "name": "张明",
+    "role": "developer",
+    "department": "支付组",
+    "active": 1
+  },
+  {
+    "id": "u-dev-3",
+    "name": "陈晨",
+    "role": "developer",
+    "department": "平台组",
+    "active": 1
+  },
+  {
+    "id": "u-support-1",
+    "name": "王磊",
+    "role": "support",
+    "department": "技术支持",
+    "active": 1
+  },
+  {
+    "id": "u-support-2",
+    "name": "李娜",
+    "role": "support",
+    "department": "技术支持",
+    "active": 1
+  }
+]
+

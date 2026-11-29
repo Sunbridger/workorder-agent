@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>后端 8002 无法启动：LocalPeek 记录了错误的启动命令</title>
+<style>
+  :root{
+    --paper:#f6f3ec;--card:#fffdf8;--ink:#1f2933;--muted:#5c6773;
+    --line:#d9d2c5;--teal:#0f766e;--teal-soft:#dcefeb;
+    --amber:#b45309;--amber-soft:#f8e7cd;
+    --rose:#b42318;--rose-soft:#f9dedb;
+    --slate:#e9edf0;--shadow:0 10px 30px rgba(31,41,51,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);line-height:1.65;
+    background:radial-gradient(1200px 600px at 15% -10%,#efe8da 0%,transparent 60%),var(--paper);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  .page{max-width:1080px;margin:0 auto;padding:56px 24px 80px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:700}
+  .kicker::before{content:"";width:22px;height:2px;background:var(--teal)}
+  h1{font-family:"Iowan Old Style","Songti SC",Georgia,serif;font-size:clamp(30px,5vw,44px);
+    line-height:1.15;margin:12px 0 10px;letter-spacing:-.02em}
+  .lede{color:var(--muted);max-width:840px;margin:0}
+  h2{font-family:"Iowan Old Style","Songti SC",Georgia,serif;font-size:26px;
+    margin:52px 0 14px;letter-spacing:-.01em}
+  h3{font-size:17px;margin:0 0 8px}
+  p{margin:8px 0} small{color:var(--muted)}
+  .grid{display:grid;gap:16px}
+  .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media(max-width:820px){.grid.two,.grid.three{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px 20px;box-shadow:var(--shadow)}
+  .card p:last-child{margin-bottom:0}
+  .chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;
+    padding:3px 8px;border-radius:999px;text-transform:uppercase}
+  .ok{background:var(--teal-soft);color:var(--teal)}
+  .warn{background:var(--amber-soft);color:var(--amber)}
+  .bad{background:var(--rose-soft);color:var(--rose)}
+  .neutral{background:var(--slate);color:#3e4c59}
+  .verdict{margin:26px 0 0;padding:18px 22px;border-left:4px solid var(--rose);
+    background:var(--rose-soft);border-radius:0 12px 12px 0;font-size:15px}
+  .verdict strong{color:var(--rose)}
+  .callout{background:#fff8e8;border:1px solid #ecd9ae;border-radius:12px;
+    padding:16px 20px;margin:18px 0}
+  .callout b{color:var(--amber)}
+  pre{margin:10px 0 0;padding:14px 16px;border-radius:10px;overflow-x:auto;
+    background:#202a33;color:#e8eef3;font-size:12px;line-height:1.55}
+  .mono{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:12px}
+  code{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:12px;
+    background:#efece4;padding:1px 5px;border-radius:4px}
+  .flow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;margin:14px 0}
+  .node{flex:1 1 160px;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:14px;font-size:13px}
+  .node b{display:block;font-size:12px;color:var(--muted);letter-spacing:.06em;
+    text-transform:uppercase;margin-bottom:6px}
+  .node.good{border-top:3px solid var(--teal)}
+  .node.mid{border-top:3px solid var(--amber)}
+  .node.badnode{border-top:3px solid var(--rose)}
+  .arrow{align-self:center;color:var(--muted);font-size:20px}
+  .footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);
+    font-size:12px;color:var(--muted)}
+  ul{margin:8px 0 0 20px;padding:0} li{margin:4px 0}
+  ol{margin:8px 0 0 20px;padding:0} ol li{margin:6px 0}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  tr:last-child td{border-bottom:none}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="kicker">Startup Debug · 2026-11-25</div>
+    <h1>后端 8002 无法启动：LocalPeek 记录了错误的启动命令</h1>
+    <p class="lede">前端 5173 正常，后端 8002 离线；实时日志里前后端看起来一样。
+    根因在端口管理工具保存的命令，不在项目代码。只解释与给修复步骤，不改代码。</p>
+    <div class="verdict">
+      <strong>根因：</strong>LocalPeek 把 uvicorn <code>--reload</code> 的
+      <strong>multiprocessing 子进程命令</strong>当成了后端启动命令并保存。
+      重新启动时，它执行的是一段被 shell 拆坏的 Python 代码，直接
+      <code>SyntaxError</code>，所以 8002 永远起不来。
+    </div>
+  </header>
+
+  <h2>一、实际日志证据</h2>
+
+  <p>LocalPeek 的 8002 日志：</p>
+  <pre>[2026-11-24T17:39:29.457Z] port=8002 cwd=.../backend
+$ .../backend/.venv/bin/python -c from multiprocessing.spawn import spawn_main; \
+  spawn_main(tracker_fd=5, pipe_handle=7) --multiprocessing-fork
+  File "&lt;string&gt;", line 1
+    from
+        ^
+SyntaxError: invalid syntax
+zsh:1: number expected</pre>
+
+  <p>这不是 uvicorn 的启动命令，而是 uvicorn 在 macOS 上用
+  <code>multiprocessing spawn</code> 拉起的<strong>子进程</strong>命令行。
+  LocalPeek 扫描监听端口时，记录到的是这个子进程。</p>
+
+  <h3 style="margin-top:22px">保存到配置里的命令</h3>
+  <pre>~/Library/Application Support/LocalPeek/localpeek-config.json
+
+"webHistory": [
+  {
+    "port": 8002,
+    "role": "backend",
+    "command": "python3.1",
+    "commandLine": ".../.venv/bin/python -c from multiprocessing.spawn import spawn_main; ...",
+    "cwd": ".../backend"
+  }
+]</pre>
+
+  <p>所以每次点“启动”，它都在重放这段无效命令。</p>
+
+  <h2>二、为什么会有 multiprocessing 子进程</h2>
+
+  <div class="flow">
+    <div class="node good"><b>dev.sh / 手动启动</b>uvicorn ... --reload</div>
+    <div class="arrow">→</div>
+    <div class="node mid"><b>reloader 父进程</b>监听文件变化</div>
+    <div class="arrow">→</div>
+    <div class="node badnode"><b>spawn 子进程</b>真正监听 8002</div>
+  </div>
+
+  <p>macOS 上 uvicorn 的 <code>--reload</code> 通过 multiprocessing spawn 创建子进程。
+  端口扫描看到的是子进程，于是工具保存了子进程的
+  <code>python -c ... --multiprocessing-fork</code> 命令行。
+  这行命令只适合由父进程内部调用，不能直接在 shell 里执行。</p>
+
+  <div class="callout">
+    <b>结论：</b>项目本身没问题。从 backend 目录直接启动可以正常工作：
+    <code>.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8002</code>
+    实测 <code>/docs</code> 返回 200。坏的是保存下来的启动命令。
+  </div>
+
+  <h2>三、为什么前后端日志看起来一样</h2>
+
+  <p>真实的每端口日志是分开的：</p>
+  <table>
+    <thead><tr><th>文件</th><th>内容</th></tr></thead>
+    <tbody>
+      <tr><td><code>LocalPeek/logs/web-5173.log</code></td><td>Vite 启动日志 + <code>ECONNREFUSED 127.0.0.1:8002</code> 代理错误</td></tr>
+      <tr><td><code>LocalPeek/logs/web-8002.log</code></td><td>multiprocessing 命令 + <code>SyntaxError</code></td></tr>
+    </tbody>
+  </table>
+
+  <p>如果界面上两块内容完全一样，通常是以下两种情况之一：</p>
+  <ul>
+    <li>界面展示的是“项目级合并日志”，不是按端口过滤的日志；</li>
+    <li>后端进程已退出，面板回退到同一个项目日志流。</li>
+  </ul>
+
+  <p>真正的现象是：后端日志里应出现 <code>Uvicorn running on http://127.0.0.1:8002</code>；
+  现在只有 <code>SyntaxError</code>。前端日志里的
+  <code>ECONNREFUSED 127.0.0.1:8002</code> 只是后端没起来的后果。</p>
+
+  <h2>四、修复方式</h2>
+
+  <div class="grid two">
+    <div class="card">
+      <h3><span class="chip ok">方式 A：改 LocalPeek 的启动命令</span></h3>
+      <p>后端命令改成（工作目录必须是 <code>backend</code>）：</p>
+      <pre style="margin-top:10px">cd /Users/sunbridger/Desktop/mycode/workorder-agent-project/backend
+
+.venv/bin/python -m uvicorn app.main:app \
+  --host 127.0.0.1 --port 8002</pre>
+      <p class="tagline">不要带 <code>--reload</code>，避免再次被记录成 multiprocessing 子进程。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip ok">方式 B：手动启动后重新扫描</span></h3>
+      <pre style="margin-top:10px">cd /Users/sunbridger/Desktop/mycode/workorder-agent-project/backend
+.venv/bin/python -m uvicorn app.main:app \
+  --host 127.0.0.1 --port 8002</pre>
+      <p>启动成功后，在 LocalPeek 点“重新扫描”，让它记录正确的进程命令行。</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:22px">方式 C：直接用 dev.sh</h3>
+  <p>如果只是本地开发，不经过端口管理工具，直接：</p>
+  <pre>cd /Users/sunbridger/Desktop/mycode/workorder-agent-project
+./dev.sh</pre>
+  <p><code>dev.sh</code> 会同时启动 MySQL/Redis、Celery、后端和前端。
+  但注意它用了 <code>--reload</code>，不要让 LocalPeek 去扫描并接管这个子进程。</p>
+
+  <h2>五、验证</h2>
+
+  <pre>curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8002/docs
+# 期望：200
+
+curl -s http://127.0.0.1:8002/api/users | head -c 200
+# 期望：返回用户 JSON
+
+tail -5 ~/Library/Application\ Support/LocalPeek/logs/web-8002.log
+# 期望：Uvicorn running on http://127.0.0.1:8002</pre>
+
+  <p>前端日志里的 <code>ECONNREFUSED</code> 应随之消失。</p>
+
+  <h2>六、要不要直接改配置文件</h2>
+
+  <p>可以，但必须<strong>先退出 LocalPeek</strong>，否则运行中的进程会把配置写回：</p>
+  <ol>
+    <li>退出 LocalPeek。</li>
+    <li>编辑 <code>~/Library/Application Support/LocalPeek/localpeek-config.json</code>。</li>
+    <li>把 <code>webHistory</code> 里 <code>port=8002</code> 的
+      <code>commandLine</code> 改成上面的正确命令，<code>cwd</code> 保持
+      <code>.../backend</code>。</li>
+    <li>重新打开 LocalPeek，点启动。</li>
+  </ol>
+
+  <div class="callout">
+    <b>更稳妥：</b>不要手改工具配置。先在终端用正确命令启动后端，确认
+    <code>/docs</code> 返回 200，再在 LocalPeek 里删除旧的 8002 记录并重新扫描。
+  </div>
+
+  <h2>七、这不是项目 bug 的部分</h2>
+  <ul>
+    <li><span class="chip ok">项目可以启动</span>从 <code>backend</code> 目录启动后端正常，<code>/docs</code> 200。</li>
+    <li><span class="chip ok">代码无改动</span>最近新增的评测脚本、注释都不影响 main 导入。</li>
+    <li><span class="chip bad">工具配置有误</span>LocalPeek 保存了 multiprocessing 子进程命令。</li>
+    <li><span class="chip warn">日志展示</span>如果两块日志完全一样，是工具的项目级日志视图，不是应用输出。</li>
+  </ul>
+
+  <div class="footer">
+    <p>证据位置：<code>~/Library/Application Support/LocalPeek/logs/web-8002.log</code>、
+    <code>~/Library/Application Support/LocalPeek/localpeek-config.json</code>；
+    对照：<code>~/Library/Application Support/localdb/localdb-config.json</code> 里保存的是正确的
+    uvicorn 父命令。</p>
+    <p>本文只解释与给修复步骤，不包含代码修改。</p>
+  </div>
+
+</div>
+</body>
+</html>

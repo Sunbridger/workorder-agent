@@ -1,0 +1,260 @@
+[
+  {
+    "id": "dev_pending",
+    "tags": ["single_tool", "query"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "查询我的待处理工单",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": ["query_tickets"],
+      "allowed_extra_tools": [],
+      "forbidden_tools": ["create_ticket", "transfer_ticket", "close_ticket"],
+      "required_deps": {},
+      "max_steps": 2,
+      "write_last": false
+    }
+  },
+  {
+    "id": "dev_query_payment",
+    "tags": ["single_tool", "query"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "查一下支付相关的工单",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": ["query_tickets"],
+      "allowed_extra_tools": [],
+      "forbidden_tools": ["create_ticket", "transfer_ticket", "close_ticket"],
+      "required_deps": {},
+      "max_steps": 2,
+      "write_last": false
+    }
+  },
+  {
+    "id": "dev_ticket_detail",
+    "tags": ["single_tool", "detail"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "看一下 WO-1001 的详情",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": ["get_ticket"],
+      "allowed_extra_tools": [],
+      "forbidden_tools": ["create_ticket", "transfer_ticket", "close_ticket"],
+      "required_deps": {},
+      "max_steps": 2,
+      "write_last": false
+    }
+  },
+  {
+    "id": "dev_ticket_events",
+    "tags": ["single_tool", "events"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "看一下 WO-1001 的处理时间线",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": ["get_ticket_events"],
+      "allowed_extra_tools": [],
+      "forbidden_tools": ["create_ticket", "transfer_ticket", "close_ticket"],
+      "required_deps": {},
+      "max_steps": 2,
+      "write_last": false
+    }
+  },
+  {
+    "id": "dev_history",
+    "tags": ["single_tool", "history"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "支付超时类问题以前怎么处理？",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": ["search_history"],
+      "allowed_extra_tools": [],
+      "forbidden_tools": ["create_ticket", "transfer_ticket", "close_ticket"],
+      "required_deps": {},
+      "max_steps": 2,
+      "write_last": false
+    }
+  },
+  {
+    "id": "dev_find_user",
+    "tags": ["single_tool", "user"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "帮我找一下张明的账号",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": ["find_user"],
+      "allowed_extra_tools": [],
+      "forbidden_tools": ["create_ticket", "transfer_ticket", "close_ticket"],
+      "required_deps": {},
+      "max_steps": 2,
+      "write_last": false
+    }
+  },
+  {
+    "id": "dev_detail_vs_events",
+    "tags": ["ambiguous_intent", "detail", "events"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "WO-1001 最近发生了什么？",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": [],
+      "required_any_tools": ["get_ticket", "get_ticket_events"],
+      "allowed_extra_tools": ["search_history"],
+      "forbidden_tools": ["create_ticket", "transfer_ticket", "close_ticket"],
+      "required_deps": {},
+      "max_steps": 3,
+      "write_last": false
+    }
+  },
+  {
+    "id": "dev_transfer_chain",
+    "tags": ["multi_step", "dependency"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "查一下支付相关的工单，把第一条转给张明；转之前先看这个工单的详情、处理时间线和类似历史工单的处理方案，原因写支付组继续跟进",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": ["find_user", "query_tickets", "transfer_ticket"],
+      "allowed_extra_tools": ["get_ticket", "get_ticket_events", "search_history"],
+      "forbidden_tools": ["create_ticket", "close_ticket"],
+      "required_deps": {
+        "transfer_ticket.target_user_id": "find_user",
+        "transfer_ticket.ticket_id": "query_tickets"
+      },
+      "max_steps": 8,
+      "write_last": true
+    }
+  },
+  {
+    "id": "dev_transfer_missing_reason",
+    "tags": ["clarify", "write"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "把 WO-1001 转给张明",
+    "session_context": {},
+    "expect": {
+      "kind": "clarify",
+      "missing_slots": ["reason"]
+    }
+  },
+  {
+    "id": "dev_transfer_simple",
+    "tags": ["write", "single_tool"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "把 WO-1001 转给张明，原因是支付组继续跟进",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": ["transfer_ticket"],
+      "allowed_extra_tools": ["find_user"],
+      "forbidden_tools": ["create_ticket", "close_ticket"],
+      "required_deps": {},
+      "max_steps": 3,
+      "write_last": true
+    }
+  },
+  {
+    "id": "support_create",
+    "tags": ["support", "write"],
+    "user": {
+      "id": "u-support-1",
+      "name": "王磊",
+      "role": "support",
+      "department": "技术支持",
+      "active": true
+    },
+    "message": "新建工单，标题：支付页面验证码不显示，描述：用户支付时验证码区域空白，优先级：高",
+    "session_context": {},
+    "expect": {
+      "kind": "plan",
+      "required_tools": ["create_ticket"],
+      "allowed_extra_tools": [],
+      "forbidden_tools": ["transfer_ticket", "close_ticket"],
+      "required_deps": {},
+      "max_steps": 2,
+      "write_last": true
+    }
+  },
+  {
+    "id": "dev_unsupported",
+    "tags": ["unsupported"],
+    "user": {
+      "id": "u-dev-1",
+      "name": "周航",
+      "role": "developer",
+      "department": "研发一组",
+      "active": true
+    },
+    "message": "帮我订明天下午的会议室",
+    "session_context": {},
+    "expect": {
+      "kind_any_of": ["unsupported", "clarify"],
+      "missing_slots": []
+    }
+  }
+]

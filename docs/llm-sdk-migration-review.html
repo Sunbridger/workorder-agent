@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM 出入参管理评估 · 工单 Agent</title>
+<style>
+  :root{
+    --ink:#1f2328;
+    --muted:#5c6670;
+    --faint:#8a949e;
+    --paper:#fbfaf7;
+    --card:#ffffff;
+    --line:#e3e0d8;
+    --line-strong:#cfcabe;
+    --accent:#0f6b62;
+    --accent-soft:#e6f1ef;
+    --amber:#9a6412;
+    --amber-soft:#fbf0db;
+    --red:#9b3a2f;
+    --red-soft:#f9e9e6;
+    --blue:#2f5d8a;
+    --blue-soft:#e9f0f7;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:15.5px;
+    line-height:1.72;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:0 28px 96px}
+  header.hero{padding:64px 0 34px;border-bottom:1px solid var(--line-strong)}
+  .kicker{
+    font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--faint);font-weight:600;margin-bottom:16px;
+  }
+  h1{
+    font-size:clamp(28px,4.2vw,44px);line-height:1.18;letter-spacing:-.02em;
+    margin:0 0 18px;font-weight:700;
+  }
+  .lede{font-size:17px;color:var(--muted);max-width:760px;margin:0 0 26px}
+  .verdict{
+    display:flex;gap:14px;align-items:flex-start;
+    background:var(--accent-soft);border-left:3px solid var(--accent);
+    padding:16px 20px;border-radius:2px;max-width:860px;
+  }
+  .verdict strong{color:var(--accent);white-space:nowrap}
+  .verdict p{margin:0}
+  nav.toc{
+    display:flex;flex-wrap:wrap;gap:6px 18px;padding:18px 0;
+    border-bottom:1px solid var(--line);font-size:13.5px;
+  }
+  nav.toc a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent;padding-bottom:1px}
+  nav.toc a:hover{color:var(--accent);border-bottom-color:var(--accent)}
+  section{padding:44px 0 6px;border-bottom:1px solid var(--line)}
+  section:last-of-type{border-bottom:none}
+  h2{font-size:24px;line-height:1.3;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
+  h2 .num{color:var(--faint);font-variant-numeric:tabular-nums;margin-right:10px;font-weight:500}
+  h3{font-size:17px;margin:30px 0 10px;font-weight:650}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);margin:0 0 22px;max-width:820px}
+  .table-wrap{overflow-x:auto;margin:18px 0 26px;border:1px solid var(--line);border-radius:4px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;min-width:760px;font-size:13.6px;line-height:1.55}
+  th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}
+  th{background:#f5f3ee;font-weight:650;color:var(--ink);white-space:nowrap;font-size:12.5px;letter-spacing:.02em}
+  tr:last-child td{border-bottom:none}
+  td code, p code, li code{font-family:var(--mono);font-size:.88em;background:#f1efe9;padding:1px 5px;border-radius:3px;color:#37414a}
+  .tag{
+    display:inline-block;font-family:var(--mono);font-size:11px;font-weight:700;
+    letter-spacing:.06em;padding:1px 7px;border-radius:999px;white-space:nowrap;
+  }
+  .p0{background:var(--red-soft);color:var(--red)}
+  .p1{background:var(--amber-soft);color:var(--amber)}
+  .p2{background:var(--blue-soft);color:var(--blue)}
+  .ok{background:var(--accent-soft);color:var(--accent)}
+  .no{background:var(--red-soft);color:var(--red)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:20px 0 28px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:18px 20px}
+  .card h3{margin:0 0 6px;font-size:15px}
+  .card p{margin:0;color:var(--muted);font-size:13.8px}
+  .card .big{font-size:26px;font-weight:700;color:var(--accent);line-height:1.2;margin-bottom:4px}
+  ul,ol{margin:0 0 18px;padding-left:22px}
+  li{margin:5px 0}
+  li::marker{color:var(--faint)}
+  .callout{
+    border:1px solid var(--line);border-radius:4px;padding:16px 20px;margin:18px 0 24px;
+    background:var(--card);font-size:14.2px;
+  }
+  .callout.warn{border-left:3px solid var(--amber);background:#fdf9f0}
+  .callout.stop{border-left:3px solid var(--red);background:#fdf4f2}
+  .callout.good{border-left:3px solid var(--accent);background:#f3faf8}
+  .callout strong{display:block;margin-bottom:4px;font-size:13px;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+  pre{
+    background:#20262c;color:#e6e6e1;border-radius:4px;padding:16px 18px;
+    overflow-x:auto;font-family:var(--mono);font-size:12.6px;line-height:1.65;
+    margin:12px 0 22px;
+  }
+  pre .c{color:#8fa3ad}
+  pre .s{color:#c9d99a}
+  pre .k{color:#8fc7d6}
+  pre .n{color:#e0b174}
+  .code-label{font-size:12px;color:var(--faint);font-family:var(--mono);margin:18px 0 -4px;letter-spacing:.03em}
+  .flow{
+    display:grid;grid-template-columns:1fr;gap:10px;margin:20px 0 26px;
+  }
+  .flow-row{
+    display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:stretch;
+  }
+  .flow-label{
+    font-size:12px;font-weight:650;color:var(--faint);letter-spacing:.06em;
+    text-transform:uppercase;padding-top:13px;text-align:right;
+  }
+  .flow-box{
+    border:1px solid var(--line);background:var(--card);border-radius:4px;
+    padding:11px 14px;font-size:13.6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+  }
+  .flow-box.old{border-color:#e4cfc9;background:#fdf7f5}
+  .flow-box.new{border-color:#c9dfda;background:#f4fbf9}
+  .chip{
+    display:inline-block;border:1px solid var(--line-strong);background:#fff;
+    border-radius:3px;padding:2px 8px;font-size:12.4px;white-space:nowrap;
+  }
+  .chip.hot{border-color:#d9b8b0;background:#fff5f2;color:var(--red)}
+  .chip.cool{border-color:#b9d6d0;background:#eff9f6;color:var(--accent)}
+  .arrow{color:var(--faint);font-family:var(--mono);font-size:12px}
+  .timeline{margin:20px 0 28px;border-left:2px solid var(--line-strong);padding-left:24px}
+  .tl-item{position:relative;padding:0 0 24px}
+  .tl-item::before{
+    content:"";position:absolute;left:-31px;top:7px;width:10px;height:10px;
+    border-radius:50%;background:var(--paper);border:2px solid var(--accent);
+  }
+  .tl-item h3{margin:0 0 4px;font-size:15.5px}
+  .tl-meta{font-family:var(--mono);font-size:11.8px;color:var(--faint);margin-bottom:6px;letter-spacing:.03em}
+  .tl-item p{margin:0 0 5px;font-size:14px;color:var(--muted)}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media (max-width:760px){
+    .two-col{grid-template-columns:1fr}
+    .flow-row{grid-template-columns:1fr}
+    .flow-label{text-align:left;padding-top:0}
+    .wrap{padding:0 18px 64px}
+  }
+  .footnote{font-size:12.8px;color:var(--faint);margin-top:14px}
+  .src{font-family:var(--mono);font-size:11.8px;color:var(--faint);white-space:nowrap}
+  .pill-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
+  .pill{font-size:12.5px;border:1px solid var(--line-strong);border-radius:999px;padding:3px 11px;color:var(--muted);background:#fff}
+  footer{padding:36px 0 0;color:var(--faint);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">后端评估 · 2026-11-23 · backend/app</div>
+  <h1>LLM 出入参管理：哪些可以交给开源库</h1>
+  <p class="lede">
+    结论基于当前代码：FastAPI + LangGraph + MySQL，模型走硅基流动的 OpenAI 兼容接口，
+    分类、摘要、复盘、Query 改写四处均为手写 HTTP + 手写 JSON 解析，工具编排为自定义循环。
+  </p>
+  <div class="verdict">
+    <strong>结论</strong>
+    <p>
+      可以，而且收益集中在三处：<b>用 <code>openai</code> SDK 替掉手写传输层</b>、
+      <b>用 Instructor 替掉手写 JSON 解析</b>、<b>用 <code>qdrant-client</code> 替掉手写 REST</b>。
+      这三步能消掉约 80% 的样板代码，风险低、可回滚。<br>
+      <b>不建议</b>接 Claude Agent SDK：它锁定 Claude 模型和 Claude Code 运行时，与当前硅基流动 + 工单域不匹配。
+      Anthropic SDK 也只有在决定切换模型供应商时才值得引入。
+    </p>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#tldr">速览</a>
+  <a href="#status">现状盘点</a>
+  <a href="#replace">可替换清单</a>
+  <a href="#compare">方案对比</a>
+  <a href="#claude">Claude SDK 评估</a>
+  <a href="#target">目标架构</a>
+  <a href="#roadmap">迁移路线</a>
+  <a href="#code">代码对比</a>
+  <a href="#risk">风险与验收</a>
+</nav>
+
+<main>
+
+<section id="tldr">
+  <h2><span class="num">01</span>速览</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="big">~80%</div>
+      <h3>样板代码可消除</h3>
+      <p>传输、重试、JSON 提取、schema 序列化、Qdrant REST，都是标准能力，不需要自己维护。</p>
+    </div>
+    <div class="card">
+      <div class="big">2 天</div>
+      <h3>最小有效改造</h3>
+      <p><code>openai</code> SDK + Instructor，覆盖现有 4 个 LLM 方法与传输层，不动业务编排。</p>
+    </div>
+    <div class="card">
+      <div class="big">0</div>
+      <h3>需要换模型供应商</h3>
+      <p>现有硅基流动 <code>base_url</code> 可直接被 OpenAI SDK 接管；Claude 相关 SDK 不是必需项。</p>
+    </div>
+  </div>
+
+  <div class="callout good">
+    <strong>推荐组合</strong>
+    <code>openai</code>（传输层）→ <code>instructor</code>（结构化输出）→ 原生 <code>tools</code>（工具定义）→
+    <code>pydantic-ai</code>（可选，Agent 循环）→ <code>qdrant-client</code>（向量库）。
+    工单写操作的确认、权限、审计仍留在应用层。
+  </div>
+
+  <div class="pill-row">
+    <span class="pill">当前：httpx + 手写 JSON</span>
+    <span class="pill">目标：OpenAI SDK + Pydantic 类型</span>
+    <span class="pill">保留：规则快路径 / 确认动作 / 本地降级</span>
+  </div>
+</section>
+
+<section id="status">
+  <h2><span class="num">02</span>现状盘点：手工管理具体花在哪</h2>
+  <p class="sub">
+    不是“调模型”本身复杂，而是围绕模型的三类胶水代码：HTTP 传输、JSON 契约、编排循环。
+    下面每一行都能定位到具体文件。
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>位置</th><th>现在怎么做</th><th>问题 / 可替换点</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="src">app/llm.py:19-68</td>
+          <td>用 <code>httpx.Client</code> 手写 <code>POST /chat/completions</code>、Bearer 头、超时、3 次重试、429/5xx 判断。</td>
+          <td>这些是 SDK 的默认能力；手写版本没有连接池复用、流式、usage 统计、异步。</td>
+        </tr>
+        <tr>
+          <td class="src">app/llm.py:70-85</td>
+          <td>手动去掉 <code>```json</code> 围栏、截取第一个 <code>{</code> 到最后一个 <code>}</code>、<code>json.loads</code>。</td>
+          <td>模型输出格式一变就失败；没有 schema 校验和自动重试。可交给 Instructor / Pydantic AI。</td>
+        </tr>
+        <tr>
+          <td class="src">app/llm.py:87-170</td>
+          <td>60 行 prompt 约束五类意图、工具名、参数、缺失槽位；返回后再手写解析 <code>steps</code> / <code>arguments</code> / <code>missing_slots</code>。</td>
+          <td>分类契约写在自然语言里，靠 prompt 和运气维持；可改为原生 function calling + Pydantic 模型。</td>
+        </tr>
+        <tr>
+          <td class="src">app/llm.py:172-274</td>
+          <td><code>summarize_context</code>、<code>generate_review</code>、<code>rewrite_query</code> 三个方法重复同一套请求 + 解析 + 兜底。</td>
+          <td>三份几乎相同的胶水；可各自声明一个 <code>response_model</code>，由 Instructor 统一处理。</td>
+        </tr>
+        <tr>
+          <td class="src">app/agent.py:103-207<br>app/agent.py:932-939</td>
+          <td>自己写 <code>plan → call_tool → observe</code> 循环、最多 4 步、写操作先生成确认动作。</td>
+          <td>循环本身可交给 Pydantic AI / LangGraph prebuilt；但权限与确认建议继续留在外层。</td>
+        </tr>
+        <tr>
+          <td class="src">app/agent.py:733-801</td>
+          <td>最终回答按工具名拼字符串模板（查询、详情、历史、复盘各一段）。</td>
+          <td>确定性强，不一定要改；若要自然语言回答，可改为模型生成 + streaming，模板保留作兜底。</td>
+        </tr>
+        <tr>
+          <td class="src">app/tools.py:83-96</td>
+          <td>把 Pydantic 的 <code>model_json_schema()</code> 转成 dict，塞进 prompt 文本让模型“照着选”。</td>
+          <td>原生 <code>tools</code> 参数可以直接接收同一份 schema，模型返回结构化 <code>tool_calls</code>。</td>
+        </tr>
+        <tr>
+          <td class="src">app/tools.py:99-103</td>
+          <td>执行前用 Pydantic 再校验一次参数。</td>
+          <td><b>保留</b>。这是纵深防御，不应因为换了 SDK 就删掉。</td>
+        </tr>
+        <tr>
+          <td class="src">app/rag.py:115-127</td>
+          <td>手写 <code>/embeddings</code> 请求与 Bearer 鉴权。</td>
+          <td>OpenAI SDK 的 <code>embeddings.create</code> 直接替代。</td>
+        </tr>
+        <tr>
+          <td class="src">app/rag.py:129-221</td>
+          <td>手写 Qdrant REST：建集合、写入 points、检索、payload filter。</td>
+          <td>官方 <code>qdrant-client</code> 覆盖全部能力，并有批量、异步、类型提示。</td>
+        </tr>
+        <tr>
+          <td class="src">app/tasks.py:134</td>
+          <td>Celery Worker 内的复盘分析再次走同一套手写 JSON 请求。</td>
+          <td>与 <code>generate_review</code> 共用同一个结构化输出封装即可。</td>
+        </tr>
+        <tr>
+          <td class="src">app/config.py:19-23</td>
+          <td>用字符数（<code>model_context_max_chars</code> 等）估算上下文预算。</td>
+          <td>可改用 tokenizer + 响应 <code>usage</code> 统计；字符数只能算粗略代理。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <strong>注意</strong>
+    当前没有单元测试，README 明确写“按需求未编写单元测试”。在替换任何 LLM 层之前，
+    先把现有四类演示指令和边界输入录成回归集，否则无法判断改造是“简化”还是“退化”。
+  </div>
+</section>
+
+<section id="replace">
+  <h2><span class="num">03</span>可以交给开源库的部分</h2>
+  <p class="sub">
+    按“收益 ÷ 风险”排序。P0 是低风险、当天可做；P1 涉及编排或基础设施；P2 是可选项。
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>优先级</th><th>能力</th><th>推荐库</th><th>替换掉</th><th>收益</th><th>注意</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="tag p0">P0</span></td>
+          <td>模型传输层</td>
+          <td><code>openai</code> 1.x</td>
+          <td><code>llm.py:19-68</code> 的 httpx 调用</td>
+          <td>重试、超时、连接池、流式、usage、异步、类型化异常；<code>base_url</code> 直接指向硅基流动。</td>
+          <td>保留现有 <code>LLMClient</code> 接口，先只换实现。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p0">P0</span></td>
+          <td>结构化输出</td>
+          <td><code>instructor</code></td>
+          <td><code>_extract_json</code> 与四个方法的解析/兜底</td>
+          <td>用 Pydantic 模型定义契约，校验失败自动重试；不再手剥代码围栏。</td>
+          <td>OpenAI 兼容端点对 <code>json_schema</code> 支持不一，优先用 Instructor 的 tools 模式。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p0">P0</span></td>
+          <td>工具定义与调用</td>
+          <td>OpenAI <code>tools</code> / <code>tool_calls</code></td>
+          <td><code>classify</code> 里“让模型输出 JSON 计划”的 prompt 契约</td>
+          <td>schema 自动传递，模型返回结构化工具调用；不再手写工具清单文本。</td>
+          <td>小模型的 function calling 稳定性需 A/B；保留规则快路径和 prompt 兜底。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p0">P0</span></td>
+          <td>向量库</td>
+          <td><code>qdrant-client</code></td>
+          <td><code>rag.py:129-221</code> 的 REST</td>
+          <td>建集合、upsert、search、filter 都有类型化 API；少维护 URL 拼接和响应解析。</td>
+          <td>低风险；保留“Qdrant 不可用则关键词检索”的降级。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p0">P0</span></td>
+          <td>Embedding</td>
+          <td><code>openai</code> SDK <code>embeddings</code></td>
+          <td><code>rag.py:115-127</code></td>
+          <td>与 chat 共用鉴权、超时、重试配置。</td>
+          <td>Embedding 端点与 chat 可能不同，保留独立 client 配置。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">P1</span></td>
+          <td>Agent 循环</td>
+          <td><code>pydantic-ai</code></td>
+          <td><code>agent.py:103-207, 932-939</code> 的手写 plan/execute 循环</td>
+          <td>类型化 Agent、工具注册、依赖注入、输出校验、重试、流式；与本项目 Pydantic 模型天然契合。</td>
+          <td>确认动作、权限、审计不要塞进 Agent 自动循环；保留在应用层。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">P1</span></td>
+          <td>多供应商切换</td>
+          <td><code>litellm</code>（可选）</td>
+          <td>未来可能出现的 provider 分支</td>
+          <td>统一 OpenAI / Claude / 硅基流动接口，支持 fallback、预算、日志。</td>
+          <td>多一层抽象；当前只有一家供应商时不必引入。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p2">P2</span></td>
+          <td>可观测</td>
+          <td><code>langfuse</code> / OpenTelemetry</td>
+          <td>散落的 <code>logger</code> 与 trace 拼装</td>
+          <td>记录每次请求的 prompt、token、延迟、工具调用链，便于复盘与成本分析。</td>
+          <td>需要额外部署或账号；演示项目可先用 SDK 的 usage 字段。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p2">P2</span></td>
+          <td>重试策略</td>
+          <td><code>tenacity</code></td>
+          <td><code>for attempt in range(3)</code> 手写退避</td>
+          <td>指数退避、抖动、条件重试。</td>
+          <td>OpenAI SDK 已自带重试；只有需要跨调用策略时才加。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p2">P2</span></td>
+          <td>上下文预算</td>
+          <td>模型 tokenizer + <code>usage</code></td>
+          <td>按字符数估算的 <code>MODEL_CONTEXT_MAX_CHARS</code></td>
+          <td>预算更接近真实 token，减少截断或浪费。</td>
+          <td>Qwen 分词器与 tiktoken 不同；优先用服务端返回的 usage。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <strong>一句话判断</strong>
+    传输层、结构化输出、工具 schema、向量库这四块是“标准件”，继续手写没有业务价值；
+    Agent 循环和最终回答模板则见仁见智，前者可换，后者建议保留确定性模板作为兜底。
+  </div>
+</section>
+
+<section id="compare">
+  <h2><span class="num">04</span>方案对比：接哪一个 SDK</h2>
+  <p class="sub">
+    关键区分：<b>模型 SDK</b> 负责一次请求，<b>Agent 框架</b>负责多轮工具循环。
+    两者不冲突，可以分层引入。
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>方案</th><th>定位</th><th>与当前项目</th><th>改动量</th><th>建议</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>openai</code> SDK</td>
+          <td>模型传输层</td>
+          <td>硅基流动提供 OpenAI 兼容接口，<code>base_url</code> 可直接复用。</td>
+          <td>小：只换 <code>llm.py</code> 的请求实现。</td>
+          <td><span class="tag ok">首选底座</span></td>
+        </tr>
+        <tr>
+          <td><code>instructor</code></td>
+          <td>结构化输出</td>
+          <td>项目已有 Pydantic 模型；可直接把 <code>RouteDecision</code> 等作为 <code>response_model</code>。</td>
+          <td>小到中：四个 LLM 方法逐一替换。</td>
+          <td><span class="tag ok">首选 P0</span></td>
+        </tr>
+        <tr>
+          <td><code>pydantic-ai</code></td>
+          <td>类型化 Agent</td>
+          <td>支持 OpenAI 兼容 provider；工具、依赖、输出都用 Pydantic 描述。</td>
+          <td>中：替换 <code>run_agent</code> 的编排循环。</td>
+          <td><span class="tag ok">推荐 P1</span></td>
+        </tr>
+        <tr>
+          <td>OpenAI Agents SDK</td>
+          <td>Agent 框架</td>
+          <td>支持自定义 OpenAI 兼容 client；带 handoff、guardrail、tracing。</td>
+          <td>中：编排方式与现有自定义流程差异较大。</td>
+          <td><span class="tag p1">可选</span>，tracing 默认上报需关闭</td>
+        </tr>
+        <tr>
+          <td>LangGraph prebuilt</td>
+          <td>Agent 框架</td>
+          <td>依赖里已有 <code>langgraph==0.2.62</code>；但 prebuilt ReAct 与现有“确认后执行”流程不完全同构。</td>
+          <td>中：需要把权限/确认节点重新编排。</td>
+          <td><span class="tag p1">可选</span>，先不急着上</td>
+        </tr>
+        <tr>
+          <td><code>anthropic</code> SDK</td>
+          <td>模型传输层（Claude）</td>
+          <td>Messages API + tool use + structured outputs，能力完整；但当前供应商是硅基流动。</td>
+          <td>大：换供应商、模型、价格、网络链路。</td>
+          <td><span class="tag no">仅在决定切 Claude 时</span></td>
+        </tr>
+        <tr>
+          <td>Claude Agent SDK</td>
+          <td>Claude Code 运行时</td>
+          <td>自带文件/命令工具，绑定 Claude 模型；与工单域不匹配。</td>
+          <td>很大：引入 Node/CLI 运行时与新部署形态。</td>
+          <td><span class="tag no">不建议</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="claude">
+  <h2><span class="num">05</span>Claude Code SDK 为什么不适合这个项目</h2>
+  <p class="sub">
+    先澄清名字：现在叫 <b>Claude Agent SDK</b>（<code>claude-agent-sdk</code>），
+    它把 Claude Code 这个编码 Agent 打包成库，不是“Claude 版 OpenAI SDK”。
+  </p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>它提供什么</h3>
+      <p>完整的 Claude Code harness：Read / Write / Edit / Bash / Grep / WebSearch、子代理、hooks、权限、会话。你给一个 prompt，它自己驱动整个循环。</p>
+    </div>
+    <div class="card">
+      <h3>它不提供什么</h3>
+      <p>不是通用的模型调用客户端，不支持把模型换成硅基流动 Qwen；也不是工单业务框架。</p>
+    </div>
+    <div class="card">
+      <h3>部署代价</h3>
+      <p>依赖 Claude Code 运行时（Node/CLI），对 FastAPI + Celery 的多进程、多租户部署是额外负担。</p>
+    </div>
+  </div>
+
+  <div class="callout stop">
+    <strong>核心冲突</strong>
+    工单系统最关键的是<b>写操作的可控性</b>：谁能转交、转交给谁、确认快照、过期校验、审计留痕。
+    这些必须在应用层显式实现。把 Agent 循环交给一个自带文件/命令工具的 harness，
+    既用不上它的内置能力，又要花力气限制它，收益为负。
+  </div>
+
+  <h3>什么时候才值得考虑</h3>
+  <ul>
+    <li>要做“让 Agent 直接读代码、改文件、跑命令”的研发助手，而不是工单对话。此时 Claude Agent SDK 的 Read/Write/Bash 才有价值。</li>
+    <li>已经决定全量使用 Claude 模型，且接受 Node 运行时与相应成本。</li>
+    <li>只是想在 Python 里调 Claude：用 <code>anthropic</code> SDK 的 Messages API + tool use 即可，不需要 Agent SDK。</li>
+  </ul>
+
+  <div class="callout warn">
+    <strong>供应商锁定</strong>
+    当前 <code>.env</code> 指向 <code>https://api.siliconflow.cn/v1</code>，模型是 <code>Qwen/Qwen3.5-9B</code>。
+    换 Claude 不是换一个 import，而是换模型、价格、限流、网络与评测基线。应作为独立决策，不应混在“简化出入参管理”里做。
+  </div>
+</section>
+
+<section id="target">
+  <h2><span class="num">06</span>目标架构：分层替换，不动业务</h2>
+  <p class="sub">
+    原则：模型层可替换，业务规则与写操作确认不可替换。先换“怎么发请求”，再换“怎么描述输出”，最后才考虑“谁来编排”。
+  </p>
+
+  <div class="flow">
+    <div class="flow-row">
+      <div class="flow-label">现在</div>
+      <div class="flow-box old">
+        <span class="chip">FastAPI</span><span class="arrow">→</span>
+        <span class="chip hot">router：规则 + LLM JSON</span><span class="arrow">→</span>
+        <span class="chip hot">手写 plan/execute 循环</span><span class="arrow">→</span>
+        <span class="chip">tools + Pydantic 校验</span><span class="arrow">→</span>
+        <span class="chip hot">模板拼回答</span>
+      </div>
+    </div>
+    <div class="flow-row">
+      <div class="flow-label">LLM 层</div>
+      <div class="flow-box old">
+        <span class="chip hot">LLMClient（httpx）</span>
+        <span class="arrow">→</span>
+        <span class="chip">/chat/completions</span>
+        <span class="arrow">＋</span>
+        <span class="chip hot">手写 JSON 提取</span>
+      </div>
+    </div>
+    <div class="flow-row">
+      <div class="flow-label">检索层</div>
+      <div class="flow-box old">
+        <span class="chip hot">httpx /embeddings</span>
+        <span class="arrow">＋</span>
+        <span class="chip hot">手写 Qdrant REST</span>
+        <span class="arrow">→</span>
+        <span class="chip">MySQL 关键词降级</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-row">
+      <div class="flow-label">目标</div>
+      <div class="flow-box new">
+        <span class="chip">FastAPI</span><span class="arrow">→</span>
+        <span class="chip cool">规则快路径 + 类型化分类</span><span class="arrow">→</span>
+        <span class="chip cool">Pydantic AI / 保留自定义循环</span><span class="arrow">→</span>
+        <span class="chip">tools + Pydantic 校验 + 确认层</span><span class="arrow">→</span>
+        <span class="chip">模板兜底 / 可选模型回答</span>
+      </div>
+    </div>
+    <div class="flow-row">
+      <div class="flow-label">LLM 层</div>
+      <div class="flow-box new">
+        <span class="chip cool">openai SDK</span>
+        <span class="arrow">→</span>
+        <span class="chip">chat.completions / tools</span>
+        <span class="arrow">＋</span>
+        <span class="chip cool">Instructor 结构化输出</span>
+      </div>
+    </div>
+    <div class="flow-row">
+      <div class="flow-label">检索层</div>
+      <div class="flow-box new">
+        <span class="chip cool">openai embeddings</span>
+        <span class="arrow">＋</span>
+        <span class="chip cool">qdrant-client</span>
+        <span class="arrow">→</span>
+        <span class="chip">MySQL 关键词降级</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout good">
+    <strong>边界</strong>
+    Agent 框架只负责“选工具、传参数、组织回答”。
+    写操作的 <code>pending_action</code>、确认指令解析、归属/会话/过期校验、落库与审计，
+    继续由 <code>agent.py</code> 与 <code>db.py</code> 显式控制。
+  </div>
+</section>
+
+<section id="roadmap">
+  <h2><span class="num">07</span>分阶段迁移路线</h2>
+  <p class="sub">
+    每阶段都可独立上线、独立回滚。建议先做 0–2，再判断 3–4 是否值得。
+  </p>
+
+  <div class="timeline">
+    <div class="tl-item">
+      <h3>阶段 0：建立回归基线</h3>
+      <div class="tl-meta">0.5 天 · 无代码风险</div>
+      <p>收集 20–30 条真实指令：待处理查询、指定工单、历史检索、复盘、创建、转交、完结、澄清、越权、无法处理。</p>
+      <p>记录当前 <code>intent</code>、<code>tool</code>、<code>arguments</code>、最终回答，作为改造前后的对比基线。</p>
+    </div>
+    <div class="tl-item">
+      <h3>阶段 1：替换传输层</h3>
+      <div class="tl-meta">0.5 天 · 低风险 · 可回滚</div>
+      <p>引入 <code>openai</code>，用 <code>OpenAI(base_url=settings.llm_base_url, api_key=..., max_retries=3, timeout=60)</code> 实现 <code>LLMClient</code>，保留 <code>_request_json</code> 的签名与 prompt。</p>
+      <p>验收：四类指令输出与基线一致；注入 429 / 500 / 超时，重试行为正确；记录 <code>usage</code>。</p>
+    </div>
+    <div class="tl-item">
+      <h3>阶段 2：替换结构化输出</h3>
+      <div class="tl-meta">1 天 · 中低风险</div>
+      <p>用 <code>instructor.from_openai(...)</code> 替换 <code>_extract_json</code> 与四个方法的解析；为 <code>RouteDecision</code> 单独定义 LLM 输出模型，避免把 <code>source</code>、<code>pending_decision</code> 等应用字段交给模型。</p>
+      <p>验收：JSON 解析失败率下降；路由准确率不低于基线；重试次数可观测。</p>
+    </div>
+    <div class="tl-item">
+      <h3>阶段 3：原生工具调用</h3>
+      <div class="tl-meta">1–2 天 · 中风险 · 建议 A/B</div>
+      <p>把 <code>tool_descriptions</code> 转成 OpenAI <code>tools</code> 参数，模型返回 <code>tool_calls</code>；删除 prompt 里的“只能使用 available_tools”等人工约束。</p>
+      <p>保留：规则快路径、<code>validate_tool_args</code>、角色权限、写操作确认。若小模型工具选择不稳定，保留 prompt 分类作为 fallback。</p>
+    </div>
+    <div class="tl-item">
+      <h3>阶段 4：Agent 循环（可选）</h3>
+      <div class="tl-meta">2–3 天 · 中风险</div>
+      <p>用 Pydantic AI 或 LangGraph prebuilt 替换 <code>run_agent</code> 的 while 循环；把工具注册、依赖注入、结果校验交给框架。</p>
+      <p>若目标只是“少写胶水”，此阶段收益低于阶段 1–3，可以延后；若要做流式输出、自然语言回答、多轮重试，再考虑。</p>
+    </div>
+    <div class="tl-item">
+      <h3>阶段 5：检索与可观测</h3>
+      <div class="tl-meta">1 天 · 低风险</div>
+      <p><code>qdrant-client</code> 替换手写 REST，<code>openai.embeddings</code> 替换手写请求；记录每次 LLM 调用的 token、延迟、重试、模型名。</p>
+      <p>保留 MySQL 关键词检索降级路径。</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>最小有效改造</strong>
+    只做阶段 1 + 2，就能删掉 <code>llm.py</code> 里大部分传输与解析代码，且不触碰编排、权限、确认逻辑。
+    这是投入产出比最高的组合。
+  </div>
+</section>
+
+<section id="code">
+  <h2><span class="num">08</span>代码对比</h2>
+
+  <div class="code-label">现在 · app/llm.py（节选）</div>
+<pre><span class="k">payload</span> = {
+    <span class="s">"model"</span>: model or settings.llm_model,
+    <span class="s">"temperature"</span>: 0.1,
+    <span class="s">"max_tokens"</span>: max_tokens,
+    <span class="s">"messages"</span>: [
+        {<span class="s">"role"</span>: <span class="s">"system"</span>, <span class="s">"content"</span>: system_prompt},
+        {<span class="s">"role"</span>: <span class="s">"user"</span>, <span class="s">"content"</span>: user_prompt},
+    ],
+}
+<span class="k">with</span> httpx.Client(timeout=timeout_seconds) <span class="k">as</span> client:
+    response = client.post(
+        <span class="s">f"{settings.llm_base_url.rstrip('/')}/chat/completions"</span>,
+        headers=headers,
+        json=payload,
+    )
+content = response.json()[<span class="s">"choices"</span>][0][<span class="s">"message"</span>][<span class="s">"content"</span>]
+<span class="k">return</span> self._extract_json(content)   <span class="c"># 手剥代码围栏 + json.loads</span></pre>
+
+  <div class="code-label">阶段 1 · openai SDK</div>
+<pre><span class="k">from</span> openai <span class="k">import</span> OpenAI
+
+client = OpenAI(
+    base_url=settings.llm_base_url,
+    api_key=settings.llm_api_key,
+    timeout=60.0,
+    max_retries=3,
+)
+
+resp = client.chat.completions.create(
+    model=model or settings.llm_model,
+    temperature=0.1,
+    max_tokens=max_tokens,
+    messages=[
+        {<span class="s">"role"</span>: <span class="s">"system"</span>, <span class="s">"content"</span>: system_prompt},
+        {<span class="s">"role"</span>: <span class="s">"user"</span>, <span class="s">"content"</span>: user_prompt},
+    ],
+)
+content = resp.choices[0].message.content
+<span class="c"># resp.usage 可直接用于 token 统计</span></pre>
+
+  <div class="code-label">阶段 2 · Instructor 结构化输出</div>
+<pre><span class="k">import</span> instructor
+<span class="k">from</span> openai <span class="k">import</span> OpenAI
+<span class="k">from</span> pydantic <span class="k">import</span> BaseModel, Field
+
+<span class="k">class</span> LLMRouteDecision(BaseModel):
+    intent: str
+    confidence: float = 0.0
+    tool: str | <span class="k">None</span> = <span class="k">None</span>
+    arguments: dict = Field(default_factory=dict)
+    steps: list[dict] = Field(default_factory=list)
+    missing_slots: list[str] = Field(default_factory=list)
+    reason: str = <span class="s">""</span>
+
+client = instructor.from_openai(
+    OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key)
+)
+
+decision = client.chat.completions.create(
+    model=settings.llm_model,
+    response_model=LLMRouteDecision,
+    max_retries=2,
+    messages=[
+        {<span class="s">"role"</span>: <span class="s">"system"</span>, <span class="s">"content"</span>: CLASSIFY_SYSTEM_PROMPT},
+        {<span class="s">"role"</span>: <span class="s">"user"</span>, <span class="s">"content"</span>: json.dumps(payload, ensure_ascii=<span class="k">False</span>)},
+    ],
+)
+<span class="c"># 校验失败由 Instructor 自动重试；失败后抛出明确异常</span></pre>
+
+  <div class="code-label">阶段 3 · 原生工具调用</div>
+<pre>tools = [
+    {
+        <span class="s">"type"</span>: <span class="s">"function"</span>,
+        <span class="s">"function"</span>: {
+            <span class="s">"name"</span>: name,
+            <span class="s">"description"</span>: spec[<span class="s">"description"</span>],
+            <span class="s">"parameters"</span>: spec[<span class="s">"input_model"</span>].model_json_schema(),
+        },
+    }
+    <span class="k">for</span> name, spec <span class="k">in</span> TOOL_SPECS.items()
+    <span class="k">if</span> user.role <span class="k">in</span> spec[<span class="s">"roles"</span>]
+]
+
+resp = client.chat.completions.create(
+    model=settings.llm_model,
+    messages=messages,
+    tools=tools,
+    tool_choice=<span class="s">"auto"</span>,
+)
+<span class="c"># resp.choices[0].message.tool_calls 已经是结构化参数</span>
+<span class="c"># 仍然调用 validate_tool_args 做二次校验后再执行</span></pre>
+
+  <div class="code-label">阶段 5 · qdrant-client</div>
+<pre><span class="k">from</span> qdrant_client <span class="k">import</span> QdrantClient
+<span class="k">from</span> qdrant_client.models <span class="k">import</span> Distance, VectorParams, PointStruct
+
+qdrant = QdrantClient(url=settings.qdrant_url)
+qdrant.recreate_collection(
+    collection_name=settings.qdrant_collection,
+    vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE),
+)
+qdrant.upsert(
+    collection_name=settings.qdrant_collection,
+    points=[PointStruct(id=..., vector=..., payload=...) <span class="k">for</span> ...],
+)
+hits = qdrant.search(
+    collection_name=settings.qdrant_collection,
+    query_vector=vector,
+    limit=top_k,
+    query_filter=filter_,
+)</pre>
+
+  <p class="footnote">
+    以上为迁移示意，不是最终实现。阶段 3 的 <code>tools</code> 需要按角色过滤，阶段 2 的 <code>LLMRouteDecision</code>
+    与现有 <code>RouteDecision</code> 应分离，避免模型覆盖应用层字段。
+  </p>
+</section>
+
+<section id="risk">
+  <h2><span class="num">09</span>风险与验收</h2>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>风险</th><th>表现</th><th>应对</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>OpenAI 兼容端点能力差异</td>
+          <td>硅基流动对 <code>response_format=json_schema</code> 或 <code>strict</code> 支持不完整。</td>
+          <td>Instructor 优先用 tools 模式；启动时做一次能力探测；失败降级到 JSON mode + 校验重试。</td>
+        </tr>
+        <tr>
+          <td>小模型工具调用不稳定</td>
+          <td>Qwen3.5-9B 的 function calling 准确率低于 prompt 分类。</td>
+          <td>保留规则快路径与 prompt 分类 fallback；用阶段 0 的回归集 A/B；不达标就只做阶段 1–2。</td>
+        </tr>
+        <tr>
+          <td>重试放大</td>
+          <td>SDK 重试 + Celery 重试 + 业务重试叠加，429 时请求量翻倍。</td>
+          <td>只在最外层重试；Celery 任务设置幂等与最大重试；记录重试次数。</td>
+        </tr>
+        <tr>
+          <td>写操作失控</td>
+          <td>Agent 自动循环绕过 <code>pending_action</code> 或重复执行。</td>
+          <td>确认动作仍在应用层生成与校验；工具层保留 <code>confirmation_required</code> 拦截；审计落库。</td>
+        </tr>
+        <tr>
+          <td>行为退化不可见</td>
+          <td>没有测试，改完只靠手工点几下。</td>
+          <td>阶段 0 必做；至少覆盖五类意图 + 三种写操作 + 越权 + 澄清。</td>
+        </tr>
+        <tr>
+          <td>依赖膨胀</td>
+          <td>为了“用框架”引入 LangChain 全家桶，启动变慢、调试变难。</td>
+          <td>只引入解决具体问题的库；<code>uv.lock</code> 固定版本；不为了统一而重写业务编排。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>验收口径</h3>
+  <ul>
+    <li><b>功能</b>：四类演示指令 + 写操作确认 + 取消 + 澄清 + 越权，结果与基线一致或更好。</li>
+    <li><b>稳定性</b>：注入 429 / 500 / 超时，重试与降级符合预期；无未捕获异常。</li>
+    <li><b>可观测</b>：每次 LLM 调用有模型名、token、延迟、重试次数、失败原因。</li>
+    <li><b>代码量</b>：<code>llm.py</code> 的传输与解析代码显著减少；业务文件不因换 SDK 而膨胀。</li>
+    <li><b>可回滚</b>：保留旧 <code>LLMClient</code> 一个版本，通过配置切换。</li>
+  </ul>
+
+  <div class="callout stop">
+    <strong>不要做的事</strong>
+    不要为了接 Agent SDK 而重写工单编排；不要让模型直接决定“是否执行写操作”；
+    不要把确认快照、权限、审计迁移到第三方 harness；不要在缺少回归集时一次性替换分类与工具调用。
+  </div>
+</section>
+
+<section id="final">
+  <h2><span class="num">10</span>最终建议</h2>
+  <ol>
+    <li><b>先接 <code>openai</code> SDK</b>，只换传输层。这是零业务风险、当天可完成的改造。</li>
+    <li><b>再接 <code>instructor</code></b>，用 Pydantic 模型替换四处手写 JSON 解析。分类、摘要、复盘、Query 改写统一。</li>
+    <li><b>然后评估原生 <code>tools</code></b>。如果小模型工具选择准确率达标，再删掉 prompt 里的工具契约；否则保留现状。</li>
+    <li><b>Agent 循环与最终回答</b>属于可选项。现有自定义循环虽然土，但可控；除非要做流式或多轮自然语言回答，否则不必换。</li>
+    <li><b>Claude Agent SDK 不作为候选</b>。若未来切 Claude，用 <code>anthropic</code> SDK 的 Messages API + tool use，而不是 Claude Code 运行时。</li>
+    <li><b><code>qdrant-client</code> 与 embeddings SDK</b> 可以顺手替换，风险最低。</li>
+  </ol>
+
+  <div class="callout good">
+    <strong>一句话</strong>
+    这个项目不需要“换一个更大的框架”，只需要把三件标准件换成成熟库：
+    HTTP 传输、结构化输出、向量库。业务编排和写操作确认恰恰是应该保留的部分。
+  </div>
+</section>
+
+</main>
+
+<footer>
+  评估对象：<code>backend/app/llm.py</code>、<code>agent.py</code>、<code>router.py</code>、<code>tools.py</code>、<code>rag.py</code>、<code>tasks.py</code>、<code>config.py</code>。
+  依赖与供应商信息来自 <code>backend/pyproject.toml</code>、<code>backend/.env.example</code> 与 README。
+  生成日期：2026-11-23。
+</footer>
+
+</div>
+</body>
+</html>

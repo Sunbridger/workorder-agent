@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>10 步计划执行到第 3 步时服务器重启，会发生什么</title>
+<style>
+  :root{
+    --paper:#f6f3ec;--card:#fffdf8;--ink:#1f2933;--muted:#5c6773;
+    --line:#d9d2c5;--teal:#0f766e;--teal-soft:#dcefeb;
+    --amber:#b45309;--amber-soft:#f8e7cd;
+    --rose:#b42318;--rose-soft:#f9dedb;
+    --slate:#e9edf0;--shadow:0 10px 30px rgba(31,41,51,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);line-height:1.65;
+    background:radial-gradient(1200px 600px at 15% -10%,#efe8da 0%,transparent 60%),var(--paper);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  .page{max-width:1080px;margin:0 auto;padding:56px 24px 80px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:700}
+  .kicker::before{content:"";width:22px;height:2px;background:var(--teal)}
+  h1{font-family:"Iowan Old Style","Songti SC",Georgia,serif;font-size:clamp(30px,5vw,44px);
+    line-height:1.15;margin:12px 0 10px;letter-spacing:-.02em}
+  .lede{color:var(--muted);max-width:840px;margin:0}
+  h2{font-family:"Iowan Old Style","Songti SC",Georgia,serif;font-size:26px;
+    margin:52px 0 14px;letter-spacing:-.01em}
+  h3{font-size:17px;margin:0 0 8px}
+  p{margin:8px 0} small{color:var(--muted)}
+  .grid{display:grid;gap:16px}
+  .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media(max-width:820px){.grid.two,.grid.three{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px 20px;box-shadow:var(--shadow)}
+  .card p:last-child{margin-bottom:0}
+  .chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;
+    padding:3px 8px;border-radius:999px;text-transform:uppercase}
+  .ok{background:var(--teal-soft);color:var(--teal)}
+  .warn{background:var(--amber-soft);color:var(--amber)}
+  .bad{background:var(--rose-soft);color:var(--rose)}
+  .neutral{background:var(--slate);color:#3e4c59}
+  .verdict{margin:26px 0 0;padding:18px 22px;border-left:4px solid var(--rose);
+    background:var(--rose-soft);border-radius:0 12px 12px 0;font-size:15px}
+  .verdict strong{color:var(--rose)}
+  .callout{background:#fff8e8;border:1px solid #ecd9ae;border-radius:12px;
+    padding:16px 20px;margin:18px 0}
+  .callout b{color:var(--amber)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  tr:last-child td{border-bottom:none}
+  pre{margin:10px 0 0;padding:14px 16px;border-radius:10px;overflow-x:auto;
+    background:#202a33;color:#e8eef3;font-size:12px;line-height:1.55}
+  .mono{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:12px}
+  .flow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;margin:14px 0}
+  .node{flex:1 1 160px;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:14px;font-size:13px}
+  .node b{display:block;font-size:12px;color:var(--muted);letter-spacing:.06em;
+    text-transform:uppercase;margin-bottom:6px}
+  .node.good{border-top:3px solid var(--teal)}
+  .node.mid{border-top:3px solid var(--amber)}
+  .node.badnode{border-top:3px solid var(--rose)}
+  .arrow{align-self:center;color:var(--muted);font-size:20px}
+  .steps{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+  .step{flex:1 1 72px;min-width:64px;text-align:center;padding:10px 6px;border-radius:10px;
+    border:1px solid var(--line);background:var(--card);font-size:12px}
+  .step.done{background:#f2fbf9;border-color:#8cc7bf;color:#0b4f4a}
+  .step.crash{background:var(--rose-soft);border-color:#e3a29b;color:var(--rose);font-weight:700}
+  .step.todo{opacity:.55}
+  .footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);
+    font-size:12px;color:var(--muted)}
+  ul{margin:8px 0 0 20px;padding:0} li{margin:4px 0}
+  ol{margin:8px 0 0 20px;padding:0} ol li{margin:6px 0}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="kicker">Crash Recovery Review · 2026-11-25</div>
+    <h1>10 步计划执行到第 3 步时服务器重启，会发生什么</h1>
+    <p class="lede">结论先行：不会自动继续；用户说“继续”也不会从第 3 步往后走。当前实现是“错误暂停可续跑”，不是“进程崩溃可恢复”。</p>
+    <div class="verdict">
+      <strong>直接回答：</strong>服务器重启后，这次 run 会停在
+      <span class="mono">status=running</span> 的检查点上。用户说“继续”时，
+      系统只查找 <span class="mono">status=paused</span> 的任务，找不到这个 run，
+      所以会重新走 Planner，通常得到澄清或“暂不支持”，<strong>不会从第 3 步继续</strong>。
+    </div>
+  </header>
+
+  <h2>一、场景：10 步计划，第 3 步执行中崩溃</h2>
+
+  <div class="steps">
+    <div class="step done">s0<br>完成</div>
+    <div class="step done">s1<br>完成</div>
+    <div class="step crash">s2<br>执行中</div>
+    <div class="step todo">s3</div>
+    <div class="step todo">s4</div>
+    <div class="step todo">s5</div>
+    <div class="step todo">s6</div>
+    <div class="step todo">s7</div>
+    <div class="step todo">s8</div>
+    <div class="step todo">s9<br>写操作</div>
+  </div>
+
+  <p>这里的“第 3 步”指 <span class="mono">plan.steps[2]</span>，也就是步骤 id
+  <span class="mono">s2</span>。计划校验规定：写操作最多一个，且必须是最后一步，
+  所以 s2 一定是只读工具。</p>
+
+  <h2>二、崩溃时数据库里有什么</h2>
+
+  <p>执行器在<strong>执行每一步之前</strong>先写检查点：</p>
+
+  <pre># app/execution.py:502-506（简化）
+state.cursor = index
+state.step_status[step.id] = "running"
+run_store.update(state, state.version, checkpoint=True)</pre>
+
+  <p>所以崩溃在 s2 执行中时，MySQL 的 <span class="mono">run_checkpoints</span> 大概是这样：</p>
+
+  <pre>{
+  "run_id": "run-xxxxxxxx",
+  "status": "running",
+  "cursor": 2,
+  "plan": { "goal": "...", "steps": [ ... 10 个 ... ] },
+  "step_status": {
+    "s0": "ok",
+    "s1": "ok",
+    "s2": "running"
+  },
+  "observations": [
+    { "step_id": "s0", "tool": "...", "output": { ... } },
+    { "step_id": "s1", "tool": "...", "output": { ... } }
+  ],
+  "tool_calls": 2,
+  "resume": null,
+  "last_error": null
+}</pre>
+
+  <div class="grid three" style="margin-top:16px">
+    <div class="card">
+      <h3><span class="chip warn">状态是 running</span></h3>
+      <p>不是 <span class="mono">paused</span>。进程直接消失，没有代码把状态改成暂停。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip warn">没有 ResumeInfo</span></h3>
+      <p><span class="mono">resume=null</span>。续跑信息只在工具错误按策略暂停时创建。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip bad">本轮对话没落库</span></h3>
+      <p>消息与摘要是在响应结束后才写；崩溃时既没有 assistant 回答，也没有写入本轮 user/assistant。</p>
+    </div>
+  </div>
+
+  <h2>三、重启后为什么不自动继续</h2>
+
+  <div class="flow">
+    <div class="node mid"><b>服务启动</b>只执行 <span class="mono">db.init_db()</span></div>
+    <div class="arrow">→</div>
+    <div class="node badnode"><b>没有恢复扫描</b>不会查 <span class="mono">status=running</span> 的检查点</div>
+    <div class="arrow">→</div>
+    <div class="node badnode"><b>状态保持 running</b>没有人把它改成 paused</div>
+  </div>
+
+  <p>应用启动逻辑只有数据库初始化，没有“扫描未完成 run”的代码。
+  Redis 热状态即使因为持久化还在，也没有代码在启动时读取它并接着执行。</p>
+
+  <h2>四、用户说“继续”会发生什么</h2>
+
+  <div class="flow">
+    <div class="node"><b>用户消息</b>“继续”</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>构建上下文</b><span class="mono">build_model_context</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>查找暂停任务</b><span class="mono">find_latest_paused</span></div>
+    <div class="arrow">→</div>
+    <div class="node badnode"><b>没有结果</b>只查 <span class="mono">status='paused'</span></div>
+    <div class="arrow">→</div>
+    <div class="node mid"><b>进入 Planner</b>“继续”通常触发澄清或 unsupported</div>
+  </div>
+
+  <p><span class="mono">_resume_intent_matches</span> 的第一步是
+  <span class="mono">run_store.find_latest_paused</span>；
+  底层 SQL 是：</p>
+
+  <pre>SELECT * FROM run_checkpoints
+WHERE session_id = ? AND user_id = ? AND status = 'paused'
+ORDER BY updated_at DESC LIMIT 1</pre>
+
+  <p>当前 run 是 <span class="mono">running</span>，所以第一步就返回
+  <span class="mono">None</span>，后面的大模型续跑意图判断根本不会执行。</p>
+
+  <div class="callout">
+    <b>所以：</b>“继续”不会从 s2 开始。
+    它只会被当成一条普通新消息重新规划；最可能的结果是“请说明要做什么”或“暂不支持”。
+  </div>
+
+  <h2>五、直接调用续跑接口呢？</h2>
+
+  <pre>POST /api/runs/run-xxxxxxxx/resume
+
+resume_agent_run():
+  state = run_store.get(run_id)
+  if state.status != "paused":
+      return "当前任务不是暂停状态，不能续跑。"</pre>
+
+  <p>即使能从 MySQL 检查点恢复出 RunState，状态仍是
+  <span class="mono">running</span>，接口会直接拒绝。</p>
+
+  <h2>六、当前能续跑的是什么情况</h2>
+
+  <table>
+    <thead><tr><th>场景</th><th>状态</th><th>ResumeInfo</th><th>“继续”能续跑吗</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>工具返回错误，策略为 <span class="mono">explain</span></td>
+        <td><span class="chip ok">paused</span></td>
+        <td>有：from_step、cursor、resolved_args</td>
+        <td><span class="chip ok">能</span>，从失败步骤重试</td>
+      </tr>
+      <tr>
+        <td>工具返回错误，策略为 <span class="mono">fail</span></td>
+        <td><span class="chip bad">failed</span></td>
+        <td>无</td>
+        <td><span class="chip bad">不能</span></td>
+      </tr>
+      <tr>
+        <td>引用解析失败 / 参数校验失败</td>
+        <td><span class="chip warn">need_clarification</span></td>
+        <td>无</td>
+        <td><span class="chip bad">不能</span>，走澄清</td>
+      </tr>
+      <tr>
+        <td>服务器重启 / 进程被杀</td>
+        <td><span class="chip bad">running</span></td>
+        <td>无</td>
+        <td><span class="chip bad">不能</span></td>
+      </tr>
+      <tr>
+        <td>写操作步骤出错</td>
+        <td><span class="chip warn">paused</span></td>
+        <td>有</td>
+        <td><span class="chip bad">不能</span>，代码明确拒绝续跑写操作</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>七、崩溃点不同，检查点也不同</h2>
+
+  <p>“执行到第 3 步”有三个细粒度窗口，恢复逻辑必须区分：</p>
+
+  <table>
+    <thead><tr><th>崩溃时刻</th><th>检查点特征</th><th>应从哪里继续</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>A. s2 执行中</td>
+        <td><span class="mono">cursor=2, step_status[s2]=running</span>，observations 只有 s0、s1</td>
+        <td>重新执行 s2（只读安全）</td>
+      </tr>
+      <tr>
+        <td>B. s2 已成功，s3 尚未开始</td>
+        <td><span class="mono">cursor=2, step_status[s2]=ok</span>，observations 含 s2</td>
+        <td>从 s3 开始，不能重跑 s2</td>
+      </tr>
+      <tr>
+        <td>C. s3 执行中</td>
+        <td><span class="mono">cursor=3, step_status[s3]=running</span>，observations 含 s2</td>
+        <td>重新执行 s3</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <b>注意：</b>不能只看 <span class="mono">cursor</span>。
+    成功执行完 s2 后、进入 s3 前，cursor 仍然是 2，但 s2 已经完成。
+    恢复时必须同时看 <span class="mono">step_status</span> 和
+    <span class="mono">observations</span>。
+  </div>
+
+  <h2>八、要支持“崩溃后续跑”，还缺什么</h2>
+
+  <div class="grid two">
+    <div class="card">
+      <h3><span class="chip ok">1. 启动恢复扫描</span></h3>
+      <p>启动时查 <span class="mono">run_checkpoints WHERE status='running'</span>，
+      超过心跳宽限期后视为失联。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip ok">2. 心跳/租约</span></h3>
+      <p>多实例部署时，不能把另一个实例正在跑的 run 误判为崩溃。
+      需要 worker id + updated_at 心跳。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip ok">3. 重建 ResumeInfo</span></h3>
+      <p>根据 step_status/observations 计算下一步，写入
+      <span class="mono">from_step</span>、<span class="mono">cursor</span>、
+      <span class="mono">resolved_args</span>。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip ok">4. 改成 paused</span></h3>
+      <p>只有状态变成 <span class="mono">paused</span>，
+      <span class="mono">find_latest_paused</span> 才能找到它。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip ok">5. 重新解析参数</span></h3>
+      <p>检查点不保存每步已解析参数；需要从
+      <span class="mono">observations</span> 重新执行
+      <span class="mono">resolve_step_args</span>。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip ok">6. 工具幂等</span></h3>
+      <p>读工具可安全重跑；写工具必须用幂等键，避免“已执行但没记录”被重复执行。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip ok">7. 写步骤不自动续跑</span></h3>
+      <p>最后一步写操作如果可能已经执行，应转为人工确认，而不是自动重试。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip ok">8. 早期落用户消息</span></h3>
+      <p>当前崩溃时本轮 user 消息也没落库；“继续”缺少原始目标。
+      需要 turn_id/status，或把原始消息写入 RunState。</p>
+    </div>
+  </div>
+
+  <h2>九、写操作的特殊风险</h2>
+
+  <p>本次场景第 3 步是只读工具，重跑安全。真正的风险在最后一步写操作：</p>
+
+  <ul>
+    <li>工具已经执行成功，但检查点还没写、响应还没返回，进程崩溃。</li>
+    <li>数据库里工单已经变更，但 run 状态仍显示这一步 <span class="mono">running</span>。</li>
+    <li>如果自动续跑，可能重复转交、重复完结。</li>
+    <li>当前代码对写步骤明确拒绝续跑，这是正确的保守策略。</li>
+  </ul>
+
+  <div class="callout">
+    <b>因此：</b>崩溃恢复应该只对“确定的只读步骤”自动重跑；
+    写步骤要么要求用户重新确认，要么依赖工具幂等键。
+  </div>
+
+  <h2>十、建议的落地顺序</h2>
+
+  <ol>
+    <li>先区分“错误暂停”和“进程崩溃”，不要复用同一套语义。</li>
+    <li>增加启动恢复扫描 + 心跳租约，把失联的 running 转为 paused。</li>
+    <li>根据 step_status/observations 计算真正的下一步，重建 ResumeInfo。</li>
+    <li>只读步骤允许自动续跑；写步骤转人工确认。</li>
+    <li>补工具幂等键。</li>
+    <li>把用户消息和 turn 状态提前落库，避免“继续”失去上下文。</li>
+    <li>加指标：恢复次数、恢复耗时、从哪一步恢复、失败原因。</li>
+  </ol>
+
+  <div class="footer">
+    <p>相关位置：<span class="mono">app/execution.py:502-506</span>（每步前检查点）、
+    <span class="mono">app/execution.py:657-664</span>（错误暂停与 ResumeInfo）、
+    <span class="mono">app/run_store.py:83-93</span>（find_latest_paused）、
+    <span class="mono">app/db.py:658-670</span>（只查 paused 的 SQL）、
+    <span class="mono">app/agent.py:312-330</span>（续跑意图）、
+    <span class="mono">app/main.py:27-30</span>（启动只做 init_db）。</p>
+    <p>本文只解释与给方案，不包含代码修改。</p>
+  </div>
+
+</div>
+</body>
+</html>

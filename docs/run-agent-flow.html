@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>run_agent 流程执行图</title>
+<style>
+  :root{
+    --canvas:#f0f2ef;--surface:#fbfcfa;--card:#fff;--ink:#172b34;--soft:#435860;
+    --faint:#718087;--line:#cbd2cc;--line-strong:#aeb9b1;--accent:#c76d2d;
+    --accent-soft:#f3e4d4;--signal:#2d6c61;--signal-soft:#dbe9e4;--blue:#2f5d8a;
+    --blue-soft:#e8eff5;--danger:#ad3e32;--danger-soft:#f5e1dd;
+    --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.7}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 30px 90px}
+  header{padding:54px 0 26px;border-bottom:1px solid var(--line-strong)}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--faint);margin-bottom:12px}
+  h1{font-size:clamp(28px,4vw,40px);line-height:1.18;letter-spacing:-.02em;margin:0 0 12px}
+  .lede{max-width:850px;color:var(--soft);margin:0}
+  section{padding:38px 0 8px;border-bottom:1px solid var(--line)}
+  section:last-of-type{border-bottom:none}
+  h2{font-size:23px;margin:0 0 6px;letter-spacing:-.01em}
+  h2 .num{color:var(--faint);font-weight:500;margin-right:9px}
+  .sub{color:var(--soft);margin:0 0 20px;max-width:900px}
+  h3{font-size:16px;margin:24px 0 8px}
+  code{font-family:var(--mono);font-size:.9em;background:#f1efe9;padding:1px 5px;border-radius:3px;color:#37414a}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0 18px;font-size:12px;color:var(--soft)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+  .dot.start{background:var(--signal)}
+  .dot.data{background:var(--blue)}
+  .dot.decision{background:var(--accent)}
+  .dot.exit{background:var(--danger)}
+  .dot.action{background:#8b7a63}
+
+  .flow-card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px 16px 8px;overflow-x:auto}
+  .flow-svg{width:100%;min-width:1020px;display:block}
+  .flow-svg text{font-family:var(--sans)}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:14px 16px}
+  .card h4{margin:0 0 6px;font-size:14px}
+  .card ul{margin:0;padding-left:18px;color:var(--soft);font-size:12.8px}
+  .card li{margin:3px 0}
+  .table-wrap{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--line);border-radius:5px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;min-width:760px;font-size:12.8px}
+  th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+  th{background:#f5f3ee;font-size:11.4px;color:var(--soft);font-weight:600;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  .callout{margin:16px 0 22px;padding:13px 16px;border:1px solid var(--line);border-left:3px solid var(--accent);background:#fffaf4;border-radius:4px;color:var(--soft);font-size:13.2px}
+  .callout b{color:var(--accent)}
+  .callout.good{border-left-color:var(--signal);background:#f6faf8}
+  .callout.good b{color:var(--signal)}
+  .footnote{font-size:12px;color:var(--faint);margin-top:12px}
+  @media(max-width:800px){.wrap{padding:0 16px 60px}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">backend/app/agent.py · run_agent</div>
+  <h1>run_agent 流程执行图</h1>
+  <p class="lede">
+    一次 <code>POST /api/chat</code> 进来后，先判断结构化确认，再判断暂停续跑，最后才生成计划并执行。
+    图中把“早期返回”和“主路径”分开，便于快速定位一条请求会走哪条分支。
+  </p>
+</header>
+
+<section>
+  <h2><span class="num">01</span>主流程图</h2>
+  <div class="legend">
+    <span><i class="dot start"></i>开始 / 结束</span>
+    <span><i class="dot data"></i>读取数据</span>
+    <span><i class="dot decision"></i>判断分支</span>
+    <span><i class="dot action"></i>执行动作</span>
+    <span><i class="dot exit"></i>提前返回</span>
+  </div>
+
+  <div class="flow-card">
+    <svg class="flow-svg" viewBox="0 0 1120 1480" role="img" aria-label="run_agent 流程执行图">
+      <defs>
+        <marker id="fa" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="#435860"/>
+        </marker>
+        <marker id="fx" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="#ad3e32"/>
+        </marker>
+        <marker id="fd" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="#c76d2d"/>
+        </marker>
+      </defs>
+
+      <!-- start -->
+      <rect x="40" y="16" width="420" height="58" rx="5" fill="#f6faf8" stroke="#2d6c61"/>
+      <text x="250" y="41" text-anchor="middle" font-size="13" font-weight="600" fill="#172b34">POST /api/chat → run_agent(request)</text>
+      <text x="250" y="59" text-anchor="middle" font-size="11" fill="#435860">ChatRequest: message / session_id / user_id / action_id / action_decision</text>
+
+      <line x1="250" y1="74" x2="250" y2="96" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+
+      <!-- user read -->
+      <rect x="40" y="100" width="420" height="58" rx="5" fill="#f6f9fc" stroke="#2f5d8a"/>
+      <text x="250" y="124" text-anchor="middle" font-size="12.5" font-weight="600">db.get_user(request.user_id)</text>
+      <text x="250" y="142" text-anchor="middle" font-size="11" fill="#435860">读 users；构造 User，拿到 id / role</text>
+
+      <line x1="250" y1="158" x2="250" y2="180" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+
+      <!-- decision user exists -->
+      <polygon points="250,184 470,244 250,304 30,244" fill="#fffaf4" stroke="#c76d2d"/>
+      <text x="250" y="237" text-anchor="middle" font-size="12.5" font-weight="600">用户存在？</text>
+      <text x="250" y="255" text-anchor="middle" font-size="11" fill="#435860">user_data is None?</text>
+
+      <line x1="470" y1="244" x2="600" y2="244" stroke="#ad3e32" stroke-width="1.4" marker-end="url(#fx)"/>
+      <text x="535" y="234" text-anchor="middle" font-size="11" fill="#ad3e32">否</text>
+
+      <rect x="600" y="204" width="460" height="78" rx="5" fill="#fdf5f3" stroke="#ad3e32"/>
+      <text x="830" y="228" text-anchor="middle" font-size="12.5" font-weight="600" fill="#ad3e32">raise ValueError("用户不存在")</text>
+      <text x="830" y="247" text-anchor="middle" font-size="11" fill="#435860">main.py 映射为 HTTP 404</text>
+      <text x="830" y="264" text-anchor="middle" font-size="11" fill="#435860">不会写 agent_runs / messages</text>
+
+      <line x1="250" y1="304" x2="250" y2="326" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+      <text x="262" y="320" font-size="11" fill="#435860">是</text>
+
+      <!-- decision action fields both -->
+      <polygon points="250,330 480,400 250,470 20,400" fill="#fffaf4" stroke="#c76d2d"/>
+      <text x="250" y="390" text-anchor="middle" font-size="12.5" font-weight="600">action_id 与 action_decision</text>
+      <text x="250" y="408" text-anchor="middle" font-size="12.5" font-weight="600">同时存在？</text>
+
+      <line x1="480" y1="400" x2="600" y2="400" stroke="#c76d2d" stroke-width="1.4" marker-end="url(#fd)"/>
+      <text x="540" y="390" text-anchor="middle" font-size="11" fill="#c76d2d">是</text>
+
+      <rect x="600" y="340" width="460" height="120" rx="5" fill="#fffaf4" stroke="#c76d2d"/>
+      <text x="830" y="364" text-anchor="middle" font-size="12.5" font-weight="600" fill="#c76d2d">_handle_action_control(...)</text>
+      <text x="830" y="384" text-anchor="middle" font-size="11" fill="#435860">读 pending_actions → 校验归属 / 会话 / 状态 / 过期 / 哈希</text>
+      <text x="830" y="402" text-anchor="middle" font-size="11" fill="#435860">执行写工具 → 更新 pending_actions / RunState</text>
+      <text x="830" y="420" text-anchor="middle" font-size="11" fill="#435860">_persist_response → return ChatResponse</text>
+      <text x="830" y="441" text-anchor="middle" font-size="11" fill="#ad3e32">这条路径不会进入 Planner</text>
+
+      <line x1="250" y1="470" x2="250" y2="492" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+      <text x="262" y="486" font-size="11" fill="#435860">否</text>
+
+      <!-- decision action fields partial -->
+      <polygon points="250,496 460,556 250,616 40,556" fill="#fffaf4" stroke="#c76d2d"/>
+      <text x="250" y="549" text-anchor="middle" font-size="12.5" font-weight="600">只传了其中一个？</text>
+      <text x="250" y="567" text-anchor="middle" font-size="11" fill="#435860">action_id xor action_decision</text>
+
+      <line x1="460" y1="556" x2="600" y2="556" stroke="#ad3e32" stroke-width="1.4" marker-end="url(#fx)"/>
+      <text x="530" y="546" text-anchor="middle" font-size="11" fill="#ad3e32">是</text>
+
+      <rect x="600" y="516" width="460" height="80" rx="5" fill="#fdf5f3" stroke="#ad3e32"/>
+      <text x="830" y="540" text-anchor="middle" font-size="12.5" font-weight="600" fill="#ad3e32">failed: 确认参数不完整</text>
+      <text x="830" y="559" text-anchor="middle" font-size="11" fill="#435860">提示使用确认卡片重新操作</text>
+      <text x="830" y="576" text-anchor="middle" font-size="11" fill="#435860">_persist_response → return</text>
+
+      <line x1="250" y1="616" x2="250" y2="638" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+      <text x="262" y="632" font-size="11" fill="#435860">否</text>
+
+      <!-- build context -->
+      <rect x="40" y="642" width="420" height="62" rx="5" fill="#f6f9fc" stroke="#2f5d8a"/>
+      <text x="250" y="666" text-anchor="middle" font-size="12.5" font-weight="600">build_model_context(session_id, message)</text>
+      <text x="250" y="684" text-anchor="middle" font-size="11" fill="#435860">读 agent_sessions + conversation_messages，组装摘要/最近消息</text>
+
+      <line x1="250" y1="704" x2="250" y2="726" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+
+      <!-- decision paused -->
+      <polygon points="250,730 470,790 250,850 30,790" fill="#fffaf4" stroke="#c76d2d"/>
+      <text x="250" y="783" text-anchor="middle" font-size="12.5" font-weight="600">存在 paused run 且用户要续跑？</text>
+      <text x="250" y="801" text-anchor="middle" font-size="11" fill="#435860">_resume_intent_matches</text>
+
+      <line x1="470" y1="790" x2="600" y2="790" stroke="#c76d2d" stroke-width="1.4" marker-end="url(#fd)"/>
+      <text x="535" y="780" text-anchor="middle" font-size="11" fill="#c76d2d">是</text>
+
+      <rect x="600" y="730" width="460" height="120" rx="5" fill="#f6faf8" stroke="#2d6c61"/>
+      <text x="830" y="754" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2d6c61">plan_executor.resume(paused, user, message)</text>
+      <text x="830" y="774" text-anchor="middle" font-size="11" fill="#435860">校验“不能继续其他用户/会话的任务”</text>
+      <text x="830" y="792" text-anchor="middle" font-size="11" fill="#435860">只重试失败 step，不重跑已完成步骤</text>
+      <text x="830" y="810" text-anchor="middle" font-size="11" fill="#435860">_response_from_execution → _persist_response → return</text>
+      <text x="830" y="831" text-anchor="middle" font-size="11" fill="#2d6c61">没有 paused run 时不调用轻量模型</text>
+
+      <line x1="250" y1="850" x2="250" y2="872" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+      <text x="262" y="866" font-size="11" fill="#435860">否</text>
+
+      <!-- build plan -->
+      <rect x="40" y="876" width="420" height="62" rx="5" fill="#f6f9fc" stroke="#2f5d8a"/>
+      <text x="250" y="900" text-anchor="middle" font-size="12.5" font-weight="600">build_plan(message, user, context)</text>
+      <text x="250" y="918" text-anchor="middle" font-size="11" fill="#435860">第一层 RuleRouter；未命中走 LLM Planner → PlannerOutput</text>
+
+      <line x1="250" y1="938" x2="250" y2="960" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+
+      <!-- decision kind -->
+      <polygon points="250,964 500,1044 250,1124 0,1044" fill="#fffaf4" stroke="#c76d2d"/>
+      <text x="250" y="1028" text-anchor="middle" font-size="12.5" font-weight="600">planned.kind？</text>
+      <text x="250" y="1046" text-anchor="middle" font-size="11" fill="#435860">clarify / unsupported / plan</text>
+
+      <line x1="500" y1="1044" x2="600" y2="1044" stroke="#c76d2d" stroke-width="1.4" marker-end="url(#fd)"/>
+      <text x="550" y="1034" text-anchor="middle" font-size="11" fill="#c76d2d">clarify</text>
+
+      <rect x="600" y="974" width="460" height="80" rx="5" fill="#f6f9fc" stroke="#2f5d8a"/>
+      <text x="830" y="998" text-anchor="middle" font-size="12.5" font-weight="600">need_clarification</text>
+      <text x="830" y="1017" text-anchor="middle" font-size="11" fill="#435860">_clarification_for(planned, message)</text>
+      <text x="830" y="1035" text-anchor="middle" font-size="11" fill="#435860">携带 fields / source_message / 部分计划 → return</text>
+
+      <line x1="500" y1="1080" x2="600" y2="1080" stroke="#ad3e32" stroke-width="1.4" marker-end="url(#fx)"/>
+      <text x="550" y="1070" text-anchor="middle" font-size="11" fill="#ad3e32">unsupported</text>
+
+      <rect x="600" y="1064" width="460" height="76" rx="5" fill="#fdf5f3" stroke="#ad3e32"/>
+      <text x="830" y="1088" text-anchor="middle" font-size="12.5" font-weight="600" fill="#ad3e32">failed: 无法映射到工单能力</text>
+      <text x="830" y="1107" text-anchor="middle" font-size="11" fill="#435860">planned.kind != plan 或 plan is None</text>
+      <text x="830" y="1125" text-anchor="middle" font-size="11" fill="#435860">_persist_response → return</text>
+
+      <line x1="250" y1="1124" x2="250" y2="1146" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+      <text x="262" y="1140" font-size="11" fill="#435860">plan</text>
+
+      <!-- cancel old paused -->
+      <rect x="40" y="1150" width="420" height="58" rx="5" fill="#faf8f4" stroke="#8b7a63"/>
+      <text x="250" y="1174" text-anchor="middle" font-size="12.5" font-weight="600">取消同会话旧的 paused run</text>
+      <text x="250" y="1192" text-anchor="middle" font-size="11" fill="#435860">避免新任务和旧暂停任务混淆</text>
+
+      <line x1="250" y1="1208" x2="250" y2="1230" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+
+      <!-- executor -->
+      <rect x="40" y="1234" width="420" height="70" rx="5" fill="#f6faf8" stroke="#2d6c61"/>
+      <text x="250" y="1258" text-anchor="middle" font-size="12.5" font-weight="600">plan_executor.run(plan, user, session_id, run_id, message, trace)</text>
+      <text x="250" y="1277" text-anchor="middle" font-size="11" fill="#435860">validate_plan → 逐步执行 → refs / ErrorPolicy</text>
+      <text x="250" y="1294" text-anchor="middle" font-size="11" fill="#435860">pending / paused / completed → ExecutionResult</text>
+
+      <line x1="250" y1="1304" x2="250" y2="1326" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+
+      <!-- response -->
+      <rect x="40" y="1330" width="420" height="58" rx="5" fill="#f6f9fc" stroke="#2f5d8a"/>
+      <text x="250" y="1354" text-anchor="middle" font-size="12.5" font-weight="600">_response_from_execution(...)</text>
+      <text x="250" y="1372" text-anchor="middle" font-size="11" fill="#435860">ExecutionResult → ChatResponse；保留 status / plan / resume</text>
+
+      <line x1="250" y1="1388" x2="250" y2="1410" stroke="#435860" stroke-width="1.3" marker-end="url(#fa)"/>
+
+      <!-- persist & end -->
+      <rect x="40" y="1414" width="420" height="52" rx="5" fill="#f6faf8" stroke="#2d6c61"/>
+      <text x="250" y="1436" text-anchor="middle" font-size="12.5" font-weight="600">_persist_response → return ChatResponse</text>
+      <text x="250" y="1454" text-anchor="middle" font-size="11" fill="#435860">对话消息 / session 摘要 / agent_runs</text>
+
+      <!-- side note -->
+      <rect x="600" y="1234" width="460" height="232" rx="5" fill="#fcfbf8" stroke="#cbd2cc"/>
+      <text x="624" y="1258" font-size="12.5" font-weight="600" fill="#172b34">run_agent 不直接做的事</text>
+      <text x="624" y="1280" font-size="11.4" fill="#435860">• 不直接调用写工具：写操作由 PlanExecutor 生成 pending_action</text>
+      <text x="624" y="1300" font-size="11.4" fill="#435860">• 不直接修改工单：全部通过 TicketToolService</text>
+      <text x="624" y="1320" font-size="11.4" fill="#435860">• 不重新规划失败任务：续跑只重试失败 step</text>
+      <text x="624" y="1340" font-size="11.4" fill="#435860">• 不在确认时问模型：tool_name 来自 pending_actions</text>
+      <text x="624" y="1360" font-size="11.4" fill="#435860">• 不省略落库：所有 return 前都调用 _persist_response</text>
+      <text x="624" y="1380" font-size="11.4" fill="#435860">  （用户不存在 raise 除外）</text>
+      <text x="624" y="1404" font-size="11.4" fill="#435860">• 不在内部吞掉数据库异常：由上层 FastAPI 处理</text>
+    </svg>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">02</span>关键分支解释</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>1. 结构化确认优先</h4>
+      <ul>
+        <li>只要 <code>action_id</code> 和 <code>action_decision</code> 同时存在，直接走 <code>_handle_action_control</code>。</li>
+        <li>确认不会进入 Planner，也不会重新生成工具和参数。</li>
+        <li>只传其中一个，直接返回“确认参数不完整”。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>2. 续跑判断</h4>
+      <ul>
+        <li>只有当前会话存在 <code>paused</code> run 时，才调用轻量 ResumeIntent。</li>
+        <li>判定为续跑后复用原 <code>run_id</code>，从失败 step 继续。</li>
+        <li>没有 paused run 时直接进入正常规划，不增加模型调用。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>3. 计划生成</h4>
+      <ul>
+        <li><code>build_plan</code> 先走 RuleRouter，未命中才走 LLM Planner。</li>
+        <li>Planner 输出 <code>plan</code> / <code>clarify</code> / <code>unsupported</code>。</li>
+        <li>clarify 和 unsupported 都在执行前返回，不产生工具副作用。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>4. 执行与落库</h4>
+      <ul>
+        <li><code>plan_executor.run</code> 负责校验、顺序执行、引用解析和错误策略。</li>
+        <li>写步骤转成 <code>need_confirmation</code>，不直接执行。</li>
+        <li>所有返回路径都会调用 <code>_persist_response</code>，保存对话、session 和运行快照。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">03</span>返回状态对照</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>路径</th><th>ChatResponse.status</th><th>是否写数据库</th><th>是否调用 LLM</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>用户不存在</td><td>抛出 ValueError → 404</td><td>否</td><td>否</td></tr>
+        <tr><td>结构化确认/取消</td><td><code>completed</code> / <code>failed</code></td><td>是：pending_actions、tickets、events、runs、messages</td><td>仅失败解释时可能调用</td></tr>
+        <tr><td>确认参数不完整</td><td><code>failed</code></td><td>是：runs、messages、session</td><td>否</td></tr>
+        <tr><td>续跑</td><td><code>completed</code> / <code>paused</code> / <code>failed</code></td><td>是：RunState、checkpoint、runs、messages</td><td>ResumeIntent + 可能 ErrorExplainer</td></tr>
+        <tr><td>澄清</td><td><code>need_clarification</code></td><td>是：runs、messages、session</td><td>是：Planner</td></tr>
+        <tr><td>无法处理</td><td><code>failed</code></td><td>是：runs、messages、session</td><td>是：Planner</td></tr>
+        <tr><td>计划执行</td><td><code>completed</code> / <code>need_confirmation</code> / <code>paused</code> / <code>need_clarification</code> / <code>failed</code></td><td>是：RunState、checkpoint、runs、messages；写操作另有 pending_actions</td><td>可能：ErrorExplainer / 摘要</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">04</span>代码位置</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>逻辑</th><th>代码</th></tr></thead>
+      <tbody>
+        <tr><td>函数入口</td><td><code>app/agent.py</code> · <code>run_agent</code></td></tr>
+        <tr><td>结构化确认</td><td><code>_handle_action_control</code></td></tr>
+        <tr><td>续跑意图</td><td><code>_resume_intent_matches</code> + <code>llm_client.detect_resume_intent</code></td></tr>
+        <tr><td>计划生成</td><td><code>app/router.py</code> · <code>build_plan</code></td></tr>
+        <tr><td>计划执行</td><td><code>app/execution.py</code> · <code>PlanExecutor.run</code></td></tr>
+        <tr><td>响应组装</td><td><code>_response_from_execution</code></td></tr>
+        <tr><td>落库</td><td><code>_persist_response</code> + <code>persist_and_compact</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="footnote">生成日期：2026-11-24。图中 MySQL/Redis 均指 Docker 中的实例。</p>
+</section>
+
+</div>
+</body>
+</html>

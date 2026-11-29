@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>last_run_id 到底有什么用</title>
+<style>
+  :root{
+    --paper:#f6f3ec;--card:#fffdf8;--ink:#1f2933;--muted:#5c6773;
+    --line:#d9d2c5;--teal:#0f766e;--teal-soft:#dcefeb;
+    --amber:#b45309;--amber-soft:#f8e7cd;
+    --rose:#b42318;--rose-soft:#f9dedb;
+    --slate:#e9edf0;--shadow:0 10px 30px rgba(31,41,51,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);line-height:1.65;
+    background:radial-gradient(1200px 600px at 15% -10%,#efe8da 0%,transparent 60%),var(--paper);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  .page{max-width:1080px;margin:0 auto;padding:56px 24px 80px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:700}
+  .kicker::before{content:"";width:22px;height:2px;background:var(--teal)}
+  h1{font-family:"Iowan Old Style","Songti SC",Georgia,serif;font-size:clamp(30px,5vw,44px);
+    line-height:1.15;margin:12px 0 10px;letter-spacing:-.02em}
+  .lede{color:var(--muted);max-width:820px;margin:0}
+  h2{font-family:"Iowan Old Style","Songti SC",Georgia,serif;font-size:26px;
+    margin:52px 0 14px;letter-spacing:-.01em}
+  h3{font-size:17px;margin:0 0 8px}
+  p{margin:8px 0} small{color:var(--muted)}
+  .grid{display:grid;gap:16px}
+  .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media(max-width:820px){.grid.two,.grid.three{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px 20px;box-shadow:var(--shadow)}
+  .card p:last-child{margin-bottom:0}
+  .chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;
+    padding:3px 8px;border-radius:999px;text-transform:uppercase}
+  .ok{background:var(--teal-soft);color:var(--teal)}
+  .warn{background:var(--amber-soft);color:var(--amber)}
+  .bad{background:var(--rose-soft);color:var(--rose)}
+  .neutral{background:var(--slate);color:#3e4c59}
+  .verdict{margin:26px 0 0;padding:18px 22px;border-left:4px solid var(--teal);
+    background:var(--teal-soft);border-radius:0 12px 12px 0;font-size:15px}
+  .verdict strong{color:var(--teal)}
+  .callout{background:#fff8e8;border:1px solid #ecd9ae;border-radius:12px;
+    padding:16px 20px;margin:18px 0}
+  .callout b{color:var(--amber)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  tr:last-child td{border-bottom:none}
+  pre{margin:10px 0 0;padding:14px 16px;border-radius:10px;overflow-x:auto;
+    background:#202a33;color:#e8eef3;font-size:12px;line-height:1.55}
+  .mono{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:12px}
+  .flow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;margin:14px 0}
+  .node{flex:1 1 150px;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:14px;font-size:13px}
+  .node b{display:block;font-size:12px;color:var(--muted);letter-spacing:.06em;
+    text-transform:uppercase;margin-bottom:6px}
+  .node.good{border-top:3px solid var(--teal)}
+  .node.warnnode{border-top:3px solid var(--amber)}
+  .node.badnode{border-top:3px solid var(--rose)}
+  .arrow{align-self:center;color:var(--muted);font-size:20px}
+  .footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);
+    font-size:12px;color:var(--muted)}
+  ul{margin:8px 0 0 20px;padding:0} li{margin:4px 0}
+  .kv{display:grid;grid-template-columns:160px 1fr;gap:8px 16px;font-size:14px}
+  .kv div:nth-child(odd){color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="kicker">Field Review · 2026-11-25</div>
+    <h1><span class="mono">last_run_id</span> 到底有什么用</h1>
+    <p class="lede">它是会话表里“最近一次运行的 id”。设计上是一个指针，现实里目前没有读取方。只解释，不改代码。</p>
+    <div class="verdict">
+      <strong>结论：</strong><span class="mono">last_run_id</span> 现在只是一个<strong>只写不读的元数据</strong>：
+      记录某个 session 最后一次持久化响应时用的是哪个 run。
+      它被写进 <span class="mono">agent_sessions.last_run_id</span> 列，也重复写进
+      <span class="mono">context_json</span>，但应用代码没有任何地方依赖它。
+    </div>
+  </header>
+
+  <h2>一、它是什么</h2>
+
+  <div class="kv">
+    <div>字段位置</div><div><span class="mono">agent_sessions.last_run_id VARCHAR(64) NULL</span></div>
+    <div>写入时机</div><div>每个响应结束后，<span class="mono">persist_and_compact</span> 调用 <span class="mono">upsert_session</span></div>
+    <div>值</div><div>本轮响应对应的 <span class="mono">run_id</span></div>
+    <div>粒度</div><div>每个 session 一个值，后写覆盖先写</div>
+    <div>当前读取方</div><div>应用代码中没有；只有表结构和文档提到</div>
+  </div>
+
+  <p style="margin-top:14px">它表达的是：<strong>这个会话最近一次落库的响应，属于哪个 run。</strong>
+  注意是“最近一次持久化”，不是“最近一次成功”或“最近一次用户请求”。</p>
+
+  <h2>二、它写在哪里</h2>
+
+  <div class="grid two">
+    <div class="card">
+      <h3><span class="chip ok">位置 1：独立列</span></h3>
+      <p><span class="mono">agent_sessions.last_run_id</span></p>
+      <p>由 <span class="mono">upsert_session</span> 写入，属于会话表的正式字段。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip warn">位置 2：context_json 里的副本</span></h3>
+      <p><span class="mono">context["last_run_id"] = run_id</span></p>
+      <p>再由 <span class="mono">upsert_session</span> 整体序列化进
+      <span class="mono">context_json</span>。</p>
+    </div>
+  </div>
+
+  <pre>{
+  "session_id": "demo-context-explain",
+  "user_id": "u-dev-1",
+  "last_run_id": "run-584ae505ac44",   ← 独立列
+  "context_json": {
+    "active_task": { "...": "..." },
+    "last_run_id": "run-584ae505ac44", ← JSON 里的副本
+    "status": "completed"
+  }
+}</pre>
+
+  <div class="callout">
+    <b>为什么有两份？</b>当前代码在 <span class="mono">context</span> 里放一份，同时把
+    <span class="mono">run_id</span> 作为参数传给 <span class="mono">upsert_session</span> 写列。
+    两份值通常一致，但没有约束保证；如果只改其中一处，就会出现分歧。
+  </div>
+
+  <h2>三、谁在读它？</h2>
+
+  <table>
+    <thead><tr><th>代码</th><th>是否读取 last_run_id</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><span class="mono">build_model_context</span></td><td><span class="chip bad">否</span></td><td>只读 running_summary、active_task、消息</td></tr>
+      <tr><td><span class="mono">find_latest_paused_run</span></td><td><span class="chip bad">否</span></td><td>按 session/user/status 查 <span class="mono">run_checkpoints</span></td></tr>
+      <tr><td>API 响应</td><td><span class="chip bad">否</span></td><td>响应里使用本次 <span class="mono">response.run_id</span>，不是会话字段</td></tr>
+      <tr><td>前端</td><td><span class="chip bad">否</span></td><td>没有读取会话表</td></tr>
+      <tr><td>调试/运维</td><td><span class="chip warn">手动</span></td><td>可以查库看“最后写入的 run”，但没有接口暴露</td></tr>
+    </tbody>
+  </table>
+
+  <p style="margin-top:12px">所以它目前的作用是<strong>可观测性元数据</strong>，不是功能依赖。
+  删除它不会改变任何业务流程；保留它主要是为了排查“这个 session 最后被哪个 run 写过”。</p>
+
+  <h2>四、它可能被用来做什么</h2>
+
+  <div class="grid three">
+    <div class="card">
+      <h3>会话 → 最近运行</h3>
+      <p>不用扫 <span class="mono">agent_runs</span>，直接拿到最新 run_id，用于会话详情、审计、排障。</p>
+    </div>
+    <div class="card">
+      <h3>断点/续跑辅助</h3>
+      <p>理论上可以从最近 run 找到暂停任务；当前实际用的是
+      <span class="mono">run_checkpoints</span> 的 paused 查询。</p>
+    </div>
+    <div class="card">
+      <h3>并发/版本控制</h3>
+      <p>可以作为“最后写入者”线索，但做乐观锁不够，应该用 version 或 updated_at。</p>
+    </div>
+  </div>
+
+  <h2>五、语义上的几个坑</h2>
+
+  <div class="grid two">
+    <div class="card">
+      <h3><span class="chip bad">失败也会更新</span></h3>
+      <p><span class="mono">_persist_response</span> 对 failed / need_confirmation 等响应同样调用持久化，
+      所以 <span class="mono">last_run_id</span> 可能指向一个失败或待确认的 run。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip warn">续跑可能不产生新 id</span></h3>
+      <p>“接着重试”复用 <span class="mono">paused.run_id</span>，
+      所以这一轮之后 <span class="mono">last_run_id</span> 可能仍是原来的 run。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip warn">确认动作是新 run</span></h3>
+      <p>确认卡片执行使用新的 run_id，会把会话指针改到确认动作的 run。</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip bad">没有外键/索引</span></h3>
+      <p>列上没有索引和约束；理论上可以指向一个没有成功写入
+      <span class="mono">agent_runs</span> 的 run。</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <b>一句话：</b><span class="mono">last_run_id</span> 是“最后写入者”的标记，
+    不是“最后成功者”，也不是“当前活跃任务”。真要表达这些语义，需要额外的状态字段。
+  </div>
+
+  <h2>六、建议</h2>
+
+  <table>
+    <thead><tr><th>选择</th><th>做法</th><th>适合</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="chip ok">保留并正式使用</span></td>
+        <td>只保留独立列作为唯一来源；加索引；在会话详情/调试接口暴露；明确失败和续跑时的语义。</td>
+        <td>需要审计、会话详情、排障</td>
+      </tr>
+      <tr>
+        <td><span class="chip neutral">保留但不依赖</span></td>
+        <td>去掉 <span class="mono">context_json</span> 里的重复副本，只留列；文档标注“仅元数据”。</td>
+        <td>当前状态，最小整理</td>
+      </tr>
+      <tr>
+        <td><span class="chip bad">删除</span></td>
+        <td>如果确认没有任何排障需求，可以移除字段和写入逻辑。</td>
+        <td>不需要“最后写入运行”这个信息</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="footer">
+    <p>相关位置：<span class="mono">app/agent.py:235</span>（context["last_run_id"]）、
+    <span class="mono">app/db.py:53-59</span>（agent_sessions 表）、
+    <span class="mono">app/db.py:558-582</span>（upsert_session）、
+    <span class="mono">app/db.py:547-555</span>（get_session）。</p>
+    <p>本文只解释与给建议，不包含代码修改。</p>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+backend/.env
+backend/.venv/
+backend/.pytest_cache/
+backend/data/workorder.db
+frontend/node_modules/
+frontend/dist/
+frontend/dist-pages/
+frontend/dump.rdb
+*.tsbuildinfo
+.DS_Store
+__pycache__/
+*.pyc
+

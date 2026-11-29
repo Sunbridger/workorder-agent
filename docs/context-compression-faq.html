@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>会话上下文压缩：四个追问</title>
+<style>
+  :root {
+    --paper: #f6f3ec; --card: #fffdf8; --ink: #1f2933; --muted: #5c6773;
+    --line: #d9d2c5; --teal: #0f766e; --teal-soft: #dcefeb;
+    --amber: #b45309; --amber-soft: #f8e7cd;
+    --rose: #b42318; --rose-soft: #f9dedb;
+    --slate: #e9edf0; --shadow: 0 10px 30px rgba(31,41,51,.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--ink); line-height: 1.65;
+    background: radial-gradient(1200px 600px at 15% -10%, #efe8da 0%, transparent 60%), var(--paper);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  .page { max-width: 1080px; margin: 0 auto; padding: 56px 24px 80px; }
+  .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 12px;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--teal); font-weight: 700; }
+  .kicker::before { content: ""; width: 22px; height: 2px; background: var(--teal); }
+  h1 { font-family: "Iowan Old Style", "Songti SC", Georgia, serif;
+    font-size: clamp(30px, 5vw, 44px); line-height: 1.15; margin: 12px 0 10px; letter-spacing: -.02em; }
+  .lede { color: var(--muted); max-width: 800px; margin: 0; }
+  h2 { font-family: "Iowan Old Style", "Songti SC", Georgia, serif;
+    font-size: 26px; margin: 54px 0 14px; letter-spacing: -.01em; }
+  h2 .q { display: inline-grid; place-items: center; width: 30px; height: 30px;
+    border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 14px;
+    margin-right: 10px; vertical-align: 3px; font-family: inherit; }
+  h3 { font-size: 17px; margin: 0 0 8px; }
+  p { margin: 8px 0; } small { color: var(--muted); }
+  .grid { display: grid; gap: 16px; }
+  .grid.two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .grid.three { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  @media (max-width: 820px) { .grid.two, .grid.three { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 20px; box-shadow: var(--shadow); }
+  .card p:last-child { margin-bottom: 0; }
+  .chip { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em;
+    padding: 3px 8px; border-radius: 999px; text-transform: uppercase; }
+  .ok { background: var(--teal-soft); color: var(--teal); }
+  .warn { background: var(--amber-soft); color: var(--amber); }
+  .bad { background: var(--rose-soft); color: var(--rose); }
+  .neutral { background: var(--slate); color: #3e4c59; }
+  .callout { background: #fff8e8; border: 1px solid #ecd9ae; border-radius: 12px; padding: 16px 20px; margin: 18px 0; }
+  .callout b { color: var(--amber); }
+  .verdict { margin: 26px 0 0; padding: 18px 22px; border-left: 4px solid var(--teal);
+    background: var(--teal-soft); border-radius: 0 12px 12px 0; font-size: 15px; }
+  .verdict strong { color: var(--teal); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  pre { margin: 10px 0 0; padding: 14px 16px; border-radius: 10px; overflow-x: auto;
+    background: #202a33; color: #e8eef3; font-size: 12px; line-height: 1.55; }
+  .mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; }
+  .flow { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+  .node { flex: 1 1 150px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px; font-size: 13px; }
+  .node b { display: block; font-size: 12px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+  .node.sync { border-top: 3px solid var(--teal); }
+  .node.async { border-top: 3px solid var(--amber); }
+  .arrow { align-self: center; color: var(--muted); font-size: 20px; }
+  .msgrow { display: grid; grid-template-columns: 64px 150px 90px 1fr; gap: 10px;
+    padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .msgrow:last-child { border-bottom: none; }
+  .msgrow.head { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .msgrow.user { background: #f2fbf9; }
+  .msgrow.assistant { background: #fffdf8; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: var(--slate); }
+  .footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  ul { margin: 8px 0 0 20px; padding: 0; } li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="kicker">Context FAQ · 2026-11-24</div>
+    <h1>会话上下文压缩：四个追问</h1>
+    <p class="lede">围绕 <span class="mono">persist_and_compact</span> 的轮次定义、双条写入、结构化事实保留与异步化。只解释与给方案，不改代码。</p>
+    <div class="verdict">
+      <strong>核心判断：</strong>当前代码里“一轮”只是“一次 <span class="mono">append_conversation_turn</span> 调用写出的一对消息”，不是显式对象；
+      双条一次写入是为了成对原子落库；<span class="mono">active_task</span> 只保留最近一次路由的结构化参数，不是所有工具结果；
+      摘要可以放 <span class="mono">BackgroundTask</span>，但只应异步“摘要”，不应异步“记录本轮”。
+    </div>
+  </header>
+
+  <!-- Q1 -->
+  <h2><span class="q">1</span>什么才算“一轮回答”？</h2>
+
+  <p>当前没有 <span class="mono">turn</span> 表，也没有 <span class="mono">turn_id</span>。实际定义是：</p>
+
+  <div class="callout">
+    <b>一轮 = 一次 <span class="mono">append_conversation_turn</span> 调用 = <span class="mono">conversation_messages</span> 里相邻的一条 user + 一条 assistant（通常共享同一个 <span class="mono">run_id</span>）。</b>
+  </div>
+
+  <div class="grid two">
+    <div class="card">
+      <h3>通常情况</h3>
+      <p>一次 <span class="mono">POST /api/chat</span> 生成一个 <span class="mono">run_id</span>，
+      请求结束后写入两条消息，这就是一轮。</p>
+    </div>
+    <div class="card">
+      <h3>但 run_id 不是唯一轮次键</h3>
+      <p>“接着重试”续跑时复用 <span class="mono">paused.run_id</span>
+      （<span class="mono">agent.py:621 / 633</span>），
+      会产生第二对同 <span class="mono">run_id</span> 的消息。
+      所以不能用 <span class="mono">run_id</span> 唯一标识一轮。</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:22px">例子</h3>
+  <table>
+    <thead><tr><th>用户行为</th><th>请求 / run_id</th><th>写入的消息</th><th>算几轮</th></tr></thead>
+    <tbody>
+      <tr><td>“查询工单 WO-1001”</td><td>一次请求，run-A</td><td>user + assistant，共 2 条</td><td>1 轮</td></tr>
+      <tr><td>多工具计划：查支付 → 看详情 → 转交</td><td>一次请求，run-B</td><td>仍只有最终 user + assistant 2 条；工具中间步骤不进会话表</td><td>1 轮</td></tr>
+      <tr><td>缺参澄清 → 用户填表单补充</td><td>两次请求，run-C、run-D</td><td>每次 2 条，共 4 条</td><td>2 轮</td></tr>
+      <tr><td>点击确认卡片执行写操作</td><td>新请求，新 run_id</td><td>确认动作单独 2 条</td><td>1 轮（独立于原请求）</td></tr>
+      <tr><td>“接着重试”续跑</td><td>复用 paused.run_id</td><td>再写 2 条，run_id 与原轮相同</td><td>1 轮，但 run_id 重复</td></tr>
+      <tr><td>失败重放 / 重复回调</td><td>可能重复调用持久化</td><td>可能重复写同样内容</td><td>可能多轮（无幂等）</td></tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top:22px">数据库里长什么样</h3>
+  <p>以下来自本地实际运行数据（<span class="mono">demo-context-explain</span>）：</p>
+  <div class="card" style="padding:0; overflow:hidden">
+    <div class="msgrow head"><span>id</span><span>run_id</span><span>role</span><span>content</span></div>
+    <div class="msgrow user"><span>249</span><span class="mono">run-584ae505ac44</span><span>user</span><span>查询工单 WO-1001</span></div>
+    <div class="msgrow assistant"><span>250</span><span class="mono">run-584ae505ac44</span><span>assistant</span><span>工单详情：WO-1001｜支付回调偶发超时｜状态 open｜优先级 high。</span></div>
+  </div>
+
+  <div class="callout">
+    <b>注意：</b>压缩时保留的 <span class="mono">keep_raw=2</span> 是“两条消息”，不是“两轮”。
+    正常相邻时恰好是一轮；遇到续跑、重复写入或异常时，不保证成对。
+  </div>
+
+  <!-- Q2 -->
+  <h2><span class="q">2</span>为什么一次性插入 user + assistant 两条？</h2>
+
+  <p>因为持久化发生在“回答已经生成之后”。代码执行顺序是：</p>
+
+  <div class="flow">
+    <div class="node sync"><b>请求进入</b>解析输入、路由、执行计划、生成最终回答</div>
+    <div class="arrow">→</div>
+    <div class="node sync"><b>回答已确定</b>user_message 与 assistant_message 都在内存里</div>
+    <div class="arrow">→</div>
+    <div class="node sync"><b>一次事务写入</b>两条 INSERT 在同一个 <span class="mono">with get_db()</span> 里提交</div>
+  </div>
+
+  <div class="grid two">
+    <div class="card">
+      <h3><span class="chip ok">优势</span></h3>
+      <ul>
+        <li><b>成对原子性：</b>两条消息在同一事务里，不会出现只有 user 没有 assistant 的半轮。</li>
+        <li><b>没有孤儿消息：</b>请求中途失败时不会留下一条 unanswered user。</li>
+        <li><b>压缩语义简单：</b>消息天然成对，<span class="mono">keep_raw=2</span> 通常正好保留一轮。</li>
+        <li><b>写入口唯一：</b>只在响应结束处写一次，DB 往返少。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="chip bad">代价</span></h3>
+      <ul>
+        <li><b>请求未完成前不可见：</b>长工具链执行期间，会话表里没有这条用户问题。</li>
+        <li><b>进程崩溃会整轮丢失：</b>用户消息也不会留下，难以审计和重放。</li>
+        <li><b>流式/异步不友好：</b>如果以后做流式回答，无法先落用户消息。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:22px">你的直觉（先插 user，再插 assistant）对不对？</h3>
+  <p>对，这是更常见的做法，但需要额外设计：</p>
+  <table>
+    <thead><tr><th>方案</th><th>需要补什么</th><th>适合场景</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>当前：请求结束一次写两条</td>
+        <td>无</td>
+        <td>同步请求、回答能在一次调用内完成、MVP</td>
+      </tr>
+      <tr>
+        <td>先写 user，再写 assistant</td>
+        <td><span class="mono">turn_id</span>、<span class="mono">status</span>（pending/completed/failed）、
+        清理孤儿消息、压缩时跳过未完成轮</td>
+        <td>长工具链、流式回答、需要审计或断点恢复</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <b>判断：</b>当前同步架构下，一次写两条是合理简化。
+    一旦引入长耗时任务、流式输出或严格审计，应该改成“先写 user + turn_id，回答完成后再补 assistant + 状态”。
+  </div>
+
+  <!-- Q3 -->
+  <h2><span class="q">3</span>“结构化事实仍能保留”到底是什么意思？</h2>
+
+  <p>指的是 <span class="mono">active_task</span>，不是原始消息。它存在
+  <span class="mono">agent_sessions.context_json</span> 里，和
+  <span class="mono">running_summary</span> 是两个独立字段。</p>
+
+  <h3 style="margin-top:16px">实际数据：带工单号的请求</h3>
+  <pre>{
+  "active_task": {
+    "intent": "single_tool",
+    "tool": "get_ticket",
+    "query": "查询工单 WO-1001",
+    "category": null,
+    "ticket_id": "WO-1001",
+    "steps": [
+      { "tool": "get_ticket", "arguments": { "ticket_id": "WO-1001" } }
+    ]
+  },
+  "last_run_id": "run-584ae505ac44",
+  "status": "completed"
+}</pre>
+
+  <p>即使包含这句话的原始 user 消息以后被摘要掉，下一轮
+  <span class="mono">build_model_context</span> 仍会把
+  <span class="mono">active_task.ticket_id = "WO-1001"</span>
+  传给 Planner。这就是“结构化事实保留”的含义。</p>
+
+  <h3 style="margin-top:22px">但不是所有工单号都会保留</h3>
+  <p>看另一个真实请求“查询我的待处理工单”：</p>
+  <pre>{
+  "active_task": {
+    "intent": "single_tool",
+    "tool": "query_tickets",
+    "query": "查询我的待处理工单",
+    "ticket_id": null,
+    "steps": [
+      { "tool": "query_tickets",
+        "arguments": { "assignee_id": "u-dev-1", "status": "open", "limit": 10 } }
+    ]
+  }
+}</pre>
+
+  <p>工具返回了 <span class="mono">WO-1003</span>、<span class="mono">WO-1002</span>，
+  但这两个工单号只出现在 assistant 消息文本里，<b>没有进入 active_task</b>。
+  一旦这条 assistant 消息被摘要，具体工单号就可能丢失。</p>
+
+  <div class="grid two" style="margin-top:16px">
+    <div class="card">
+      <h3><span class="chip ok">会保留</span></h3>
+      <ul>
+        <li>用户原话/路由参数里的工单号，如 “查询工单 WO-1001”</li>
+        <li>转交参数里的 <span class="mono">target_user_id</span>、<span class="mono">reason</span></li>
+        <li>计划步骤和参数</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="chip bad">不保证保留</span></h3>
+      <ul>
+        <li>工具查询结果里的工单列表</li>
+        <li>历史检索返回的方案</li>
+        <li>执行事件、observations、中间结果</li>
+        <li>更早轮次的结构化事实（会被最新 active_task 覆盖）</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout">
+    <b>结论：</b>“结构化事实保留”只对“最近一次路由参数”成立。
+    要保留工具结果里的关键实体，需要单独的 slot/facts 存储，从 observations 或工具输出中提取，而不是只靠 active_task。
+  </div>
+
+  <!-- Q4 -->
+  <h2><span class="q">4</span>摘要能放到 BackgroundTask 吗？</h2>
+
+  <p>可以，但只应把“摘要”异步化，不要把“记录本轮”一起异步化。</p>
+
+  <div class="flow">
+    <div class="node sync">
+      <b>同步 · 请求返回前</b>
+      追加 user/assistant 两条消息；更新 <span class="mono">active_task</span>、
+      <span class="mono">last_run_id</span>、<span class="mono">status</span>；
+      保存 run。
+    </div>
+    <div class="arrow">→</div>
+    <div class="node async">
+      <b>异步 · 响应之后</b>
+      判断是否超阈值；调用摘要模型；只更新
+      <span class="mono">running_summary</span> 和
+      <span class="mono">summary_until_message_id</span>。
+    </div>
+  </div>
+
+  <h3>两种异步方式</h3>
+  <table>
+    <thead><tr><th>方式</th><th>优点</th><th>风险</th><th>建议</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>FastAPI <span class="mono">BackgroundTasks</span></td>
+        <td>改动最小，响应后自动执行，无需新队列</td>
+        <td>进程重启会丢任务；无重试；多 worker 之间无协调</td>
+        <td>MVP 可用；必须 try/except + 日志</td>
+      </tr>
+      <tr>
+        <td>Celery（项目已有 Worker）</td>
+        <td>持久、可重试、可加锁、可观测</td>
+        <td>需要任务定义和投递；任务晚于下一轮生效</td>
+        <td>推荐用于生产</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top:22px">必须处理的三件事</h3>
+  <div class="grid three">
+    <div class="card">
+      <h3>1. 幂等</h3>
+      <p>任务键用 <span class="mono">(session_id, cutoff_message_id)</span>；
+      同一切点只允许摘要一次。</p>
+    </div>
+    <div class="card">
+      <h3>2. 并发锁</h3>
+      <p>Redis <span class="mono">SET NX</span> 或
+      <span class="mono">agent_sessions.version</span> 乐观锁，
+      避免两个任务同时推进水位线。</p>
+    </div>
+    <div class="card">
+      <h3>3. 不要整块覆盖 context</h3>
+      <p>同步路径和异步任务都写 <span class="mono">context_json</span> 会互相覆盖。
+      建议拆独立 <span class="mono">session_summaries</span> 表，或只做 JSON 字段级更新。</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:22px">异步后的时序</h3>
+  <table>
+    <thead><tr><th>时刻</th><th>发生什么</th><th>下一轮会看到什么</th></tr></thead>
+    <tbody>
+      <tr><td>T1 请求完成</td><td>同步写入两条消息，投递摘要任务</td><td>—</td></tr>
+      <tr><td>T2 摘要任务完成</td><td>更新 summary 与 watermark</td><td>压缩后的上下文</td></tr>
+      <tr><td>T1 与 T2 之间来了新请求</td><td>读到旧的 summary、更多的原始消息</td><td>仍正确，只是窗口更大；预算截断兜底</td></tr>
+      <tr><td>任务失败</td><td>watermark 不前进</td><td>下一轮可重试，不会丢细节</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <b>关键：</b>异步化后，“是否压缩”的判断可以在同步路径做，也可以放到任务里做。
+    但水位线只能在摘要成功写回后推进；失败时保留原始消息，交给下一轮重试。
+  </div>
+
+  <h3 style="margin-top:22px">推荐的最小改法</h3>
+  <ol>
+    <li>把 <span class="mono">persist_and_compact</span> 拆成
+      <span class="mono">record_turn</span>（同步）和
+      <span class="mono">maybe_compact</span>（异步）。</li>
+    <li>同步部分保留 append、active_task、last_run_id、status、save_run。</li>
+    <li>异步部分只做摘要，写入独立的 summary 存储或字段级更新。</li>
+    <li>加幂等键和会话锁。</li>
+    <li>记录指标：触发次数、耗时、压缩前后字符、降级次数。</li>
+  </ol>
+
+  <div class="footer">
+    <p>相关位置：<span class="mono">app/agent.py:136</span>（persist_and_compact）、
+    <span class="mono">app/agent.py:493</span>（_persist_response）、
+    <span class="mono">app/agent.py:60</span>（build_model_context）、
+    <span class="mono">app/db.py:677</span>（append_conversation_turn）、
+    <span class="mono">app/db.py:90</span>（conversation_messages 表）、
+    <span class="mono">app/db.py:53</span>（agent_sessions 表）。</p>
+    <p>本文只解释与给方案，不包含代码修改。</p>
+  </div>
+
+</div>
+</body>
+</html>

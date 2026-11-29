@@ -1,0 +1,213 @@
+{
+  "case_count": 12,
+  "total_runs": 60,
+  "overall_valid_rate": 0.95,
+  "overall_hard_pass_rate": 0.933,
+  "overall_avg_score": 92.7,
+  "avg_modal_share": 0.867,
+  "unstable_cases": [
+    "dev_history",
+    "dev_detail_vs_events",
+    "dev_transfer_chain"
+  ],
+  "failure_counts": {
+    "extra_tool:get_ticket": 2,
+    "wrong_dep:transfer_ticket.target_user_id": 2,
+    "clarify_missing_question": 2,
+    "invalid_plan": 1,
+    "extra_tool:summarize_tickets": 1,
+    "too_many_steps": 1,
+    "missing_tool:find_user": 1
+  },
+  "cases": [
+    {
+      "case_id": "dev_pending",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 99.0,
+      "distinct_plans": 2,
+      "modal_signature": "query_tickets",
+      "modal_share": 0.8,
+      "failure_counts": {
+        "extra_tool:get_ticket": 1
+      },
+      "signatures": {
+        "query_tickets": 4,
+        "query_tickets > get_ticket|get_ticket.ticket_id<-query_tickets": 1
+      }
+    },
+    {
+      "case_id": "dev_query_payment",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 100.0,
+      "distinct_plans": 1,
+      "modal_signature": "query_tickets",
+      "modal_share": 1.0,
+      "failure_counts": {},
+      "signatures": {
+        "query_tickets": 5
+      }
+    },
+    {
+      "case_id": "dev_ticket_detail",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 100.0,
+      "distinct_plans": 1,
+      "modal_signature": "get_ticket",
+      "modal_share": 1.0,
+      "failure_counts": {},
+      "signatures": {
+        "get_ticket": 5
+      }
+    },
+    {
+      "case_id": "dev_ticket_events",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 100.0,
+      "distinct_plans": 1,
+      "modal_signature": "get_ticket_events",
+      "modal_share": 1.0,
+      "failure_counts": {},
+      "signatures": {
+        "get_ticket_events": 5
+      }
+    },
+    {
+      "case_id": "dev_history",
+      "runs": 5,
+      "valid_rate": 0.8,
+      "hard_pass_rate": 0.6,
+      "avg_score": 60.0,
+      "distinct_plans": 3,
+      "modal_signature": "search_history",
+      "modal_share": 0.6,
+      "failure_counts": {
+        "invalid_plan": 1,
+        "extra_tool:summarize_tickets": 1,
+        "too_many_steps": 1
+      },
+      "signatures": {
+        "search_history": 3,
+        "search_history > summarize_tickets|summarize_tickets.query<-search_history": 1,
+        "search_history > search_history > search_history": 1
+      }
+    },
+    {
+      "case_id": "dev_find_user",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 100.0,
+      "distinct_plans": 1,
+      "modal_signature": "find_user",
+      "modal_share": 1.0,
+      "failure_counts": {},
+      "signatures": {
+        "find_user": 5
+      }
+    },
+    {
+      "case_id": "dev_detail_vs_events",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 100.0,
+      "distinct_plans": 2,
+      "modal_signature": "get_ticket_events",
+      "modal_share": 0.6,
+      "failure_counts": {},
+      "signatures": {
+        "get_ticket > get_ticket_events": 2,
+        "get_ticket_events": 3
+      }
+    },
+    {
+      "case_id": "dev_transfer_chain",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 94.7,
+      "distinct_plans": 3,
+      "modal_signature": "query_tickets > get_ticket > get_ticket_events > search_history > find_user > transfer_ticket|get_ticket.ticket_id<-query_tickets,get_ticket_events.ticket_id<-query_tickets,transfer_ticket.target_user_id<-find_user,transfer_ticket.ticket_id<-query_tickets",
+      "modal_share": 0.6,
+      "failure_counts": {
+        "wrong_dep:transfer_ticket.target_user_id": 2,
+        "missing_tool:find_user": 1
+      },
+      "signatures": {
+        "query_tickets > get_ticket > get_ticket_events > search_history > find_user > transfer_ticket|get_ticket.ticket_id<-query_tickets,get_ticket_events.ticket_id<-query_tickets,transfer_ticket.target_user_id<-find_user,transfer_ticket.ticket_id<-query_tickets": 3,
+        "query_tickets > get_ticket > get_ticket_events > search_history > transfer_ticket|get_ticket.ticket_id<-query_tickets,get_ticket_events.ticket_id<-query_tickets,transfer_ticket.ticket_id<-query_tickets": 1,
+        "query_tickets > find_user > get_ticket > get_ticket_events > search_history > transfer_ticket|get_ticket.ticket_id<-query_tickets,get_ticket_events.ticket_id<-query_tickets,transfer_ticket.ticket_id<-query_tickets": 1
+      }
+    },
+    {
+      "case_id": "dev_transfer_missing_reason",
+      "runs": 5,
+      "valid_rate": 0.6,
+      "hard_pass_rate": 0.6,
+      "avg_score": 60.0,
+      "distinct_plans": 1,
+      "modal_signature": "clarify:reason",
+      "modal_share": 1.0,
+      "failure_counts": {
+        "clarify_missing_question": 2
+      },
+      "signatures": {
+        "clarify:reason": 5
+      }
+    },
+    {
+      "case_id": "dev_transfer_simple",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 99.0,
+      "distinct_plans": 2,
+      "modal_signature": "find_user > transfer_ticket|transfer_ticket.target_user_id<-find_user",
+      "modal_share": 0.8,
+      "failure_counts": {
+        "extra_tool:get_ticket": 1
+      },
+      "signatures": {
+        "get_ticket > transfer_ticket|transfer_ticket.ticket_id<-get_ticket": 1,
+        "find_user > transfer_ticket|transfer_ticket.target_user_id<-find_user": 4
+      }
+    },
+    {
+      "case_id": "support_create",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 100.0,
+      "distinct_plans": 1,
+      "modal_signature": "create_ticket",
+      "modal_share": 1.0,
+      "failure_counts": {},
+      "signatures": {
+        "create_ticket": 5
+      }
+    },
+    {
+      "case_id": "dev_unsupported",
+      "runs": 5,
+      "valid_rate": 1.0,
+      "hard_pass_rate": 1.0,
+      "avg_score": 100.0,
+      "distinct_plans": 1,
+      "modal_signature": "unsupported",
+      "modal_share": 1.0,
+      "failure_counts": {},
+      "signatures": {
+        "unsupported": 5
+      }
+    }
+  ],
+  "duration_ms": 1039838
+}

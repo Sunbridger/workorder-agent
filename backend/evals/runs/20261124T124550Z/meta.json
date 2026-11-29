@@ -1,0 +1,13 @@
+{
+  "model": "Qwen/Qwen3.5-9B",
+  "temperature": 0.0,
+  "case_count": 12,
+  "runs": 5,
+  "case_file": "/Users/sunbridger/Desktop/mycode/workorder-agent-project/backend/evals/cases.json",
+  "case_hash": "0d24f63ddf5889929e5b45a4564672392fa8435e",
+  "catalog_hash": "a5ac4251de537f8764a0d75327484d044b3cfbb2",
+  "prompt_hash": "197f70a624ba34ee06ed4b0539e0d69b50468df7",
+  "started_at": "2026-11-24T12:45:50+00:00",
+  "finished_at": "2026-11-24T13:03:09+00:00",
+  "raw_file": "raw.jsonl"
+}
